@@ -514,7 +514,7 @@ orbit::Frame frame, before;
 opxy::draw::Input input;
 void tick(int elapsed = 17) {
     input.elapsed = elapsed;
-    orbit::display(state, input, frame);
+    orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
 }
 bool encloses(const orbit::Frame& f) {
     for (unsigned p = 0; p < orbit::Frame::path_count; ++p) {

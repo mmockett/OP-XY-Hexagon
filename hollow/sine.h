@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace hollow {
 // One and a quarter cycles of a sine, 1024 steps a cycle, Q15: entry i + 256

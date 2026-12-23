@@ -599,7 +599,7 @@ struct Screen {
         for (unsigned k = 0; k < 4; ++k) input.shown[k] = static_cast<opxy::u8>(k);
     }
     void set(const double (&v)[8]) { for (unsigned k = 0; k < 8; ++k) input.slots[k] = word(v[k]); }
-    void tick() { input.elapsed = 17; bend::display(state, input, frame); }   // 60 frames a second
+    void tick() { input.elapsed = 17; bend::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame); }   // 60 frames a second
 };
 Screen s;
 bend::Frame before;

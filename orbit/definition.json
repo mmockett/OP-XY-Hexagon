@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "orbit",
   "name": "Orbit",
   "parameters": [
@@ -9,9 +9,44 @@
       "default": 0.0625,
       "mapping": {
         "kind": "enum",
-        "labels": ["glass", "vox", "organ", "reed", "bell", "pluck", "wire", "dusk"]
+        "labels": [
+          {
+            "id": "glass",
+            "label": "glass"
+          },
+          {
+            "id": "vox",
+            "label": "vox"
+          },
+          {
+            "id": "organ",
+            "label": "organ"
+          },
+          {
+            "id": "reed",
+            "label": "reed"
+          },
+          {
+            "id": "bell",
+            "label": "bell"
+          },
+          {
+            "id": "pluck",
+            "label": "pluck"
+          },
+          {
+            "id": "wire",
+            "label": "wire"
+          },
+          {
+            "id": "dusk",
+            "label": "dusk"
+          }
+        ]
       },
-      "display": "enum"
+      "slot": 0,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "x",
@@ -22,7 +57,10 @@
         "minimum": -1,
         "maximum": 1
       },
-      "display": "bipolar"
+      "slot": 1,
+      "unit": "percent",
+      "caption": "valueWithUnit",
+      "sign": "always"
     },
     {
       "id": "y",
@@ -33,7 +71,10 @@
         "minimum": -1,
         "maximum": 1
       },
-      "display": "bipolar"
+      "slot": 2,
+      "unit": "percent",
+      "caption": "valueWithUnit",
+      "sign": "always"
     },
     {
       "id": "orbit",
@@ -44,7 +85,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "rate",
@@ -56,7 +99,10 @@
         "minimum": 0.02,
         "maximum": 8
       },
-      "display": "ratio"
+      "slot": 4,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "path",
@@ -72,7 +118,10 @@
           3
         ]
       },
-      "display": "ratio"
+      "slot": 5,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "grit",
@@ -84,7 +133,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "detune",
@@ -96,41 +147,92 @@
         "maximum": 30,
         "exponent": 2
       },
-      "display": "ratio"
+      "slot": 7,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     }
   ],
   "presets": {
     "Init": {
-      "bank": 0.0625, "x": 0.5, "y": 0.5, "orbit": 0,
-      "rate": 0.5, "path": 0, "grit": 0, "detune": 0
+      "bank": 0.0625,
+      "x": 0.5,
+      "y": 0.5,
+      "orbit": 0,
+      "rate": 0.5,
+      "path": 0,
+      "grit": 0,
+      "detune": 0
     },
     "Clean": {
-      "bank": 0.0625, "x": 0.5, "y": 0.5, "orbit": 0.45,
-      "rate": 0.5, "path": 0, "grit": 0, "detune": 0
+      "bank": 0.0625,
+      "x": 0.5,
+      "y": 0.5,
+      "orbit": 0.45,
+      "rate": 0.5,
+      "path": 0,
+      "grit": 0,
+      "detune": 0
     },
     "Dusty": {
-      "bank": 0.1875, "x": 0.4, "y": 0.58, "orbit": 0.7,
-      "rate": 0.62, "path": 0.67, "grit": 0.55, "detune": 0.55
+      "bank": 0.1875,
+      "x": 0.4,
+      "y": 0.58,
+      "orbit": 0.7,
+      "rate": 0.62,
+      "path": 0.67,
+      "grit": 0.55,
+      "detune": 0.55
     },
     "Drawbars": {
-      "bank": 0.3125, "x": 0.55, "y": 0.45, "orbit": 0.35,
-      "rate": 0.35, "path": 0.33, "grit": 0, "detune": 0.45
+      "bank": 0.3125,
+      "x": 0.55,
+      "y": 0.45,
+      "orbit": 0.35,
+      "rate": 0.35,
+      "path": 0.33,
+      "grit": 0,
+      "detune": 0.45
     },
     "Chimes": {
-      "bank": 0.5625, "x": 0.5, "y": 0.6, "orbit": 0.6,
-      "rate": 0.42, "path": 0, "grit": 0.2, "detune": 0.3
+      "bank": 0.5625,
+      "x": 0.5,
+      "y": 0.6,
+      "orbit": 0.6,
+      "rate": 0.42,
+      "path": 0,
+      "grit": 0.2,
+      "detune": 0.3
     },
     "Wave Seq": {
-      "bank": 0.6875, "x": 0.5, "y": 0.5, "orbit": 1,
-      "rate": 0.78, "path": 1, "grit": 0.35, "detune": 0.2
+      "bank": 0.6875,
+      "x": 0.5,
+      "y": 0.5,
+      "orbit": 1,
+      "rate": 0.78,
+      "path": 1,
+      "grit": 0.35,
+      "detune": 0.2
     },
     "Old DAC": {
-      "bank": 0.8125, "x": 0.35, "y": 0.6, "orbit": 0.55,
-      "rate": 0.3, "path": 0.2, "grit": 0.9, "detune": 0.35
+      "bank": 0.8125,
+      "x": 0.35,
+      "y": 0.6,
+      "orbit": 0.55,
+      "rate": 0.3,
+      "path": 0.2,
+      "grit": 0.9,
+      "detune": 0.35
     },
     "Dusk Pad": {
-      "bank": 0.9375, "x": 0.5, "y": 0.5, "orbit": 0.8,
-      "rate": 0.2, "path": 0.67, "grit": 0, "detune": 0.7
+      "bank": 0.9375,
+      "x": 0.5,
+      "y": 0.5,
+      "orbit": 0.8,
+      "rate": 0.2,
+      "path": 0.67,
+      "grit": 0,
+      "detune": 0.7
     }
   },
   "resources": {
@@ -149,5 +251,59 @@
       "palette": 16
     }
   },
-  "press": "page"
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "bank",
+        false,
+        [
+          "glass",
+          "vox",
+          "organ",
+          "reed",
+          "bell",
+          "pluck",
+          "wire",
+          "dusk"
+        ]
+      ],
+      [
+        "x",
+        false,
+        []
+      ],
+      [
+        "y",
+        false,
+        []
+      ],
+      [
+        "orbit",
+        false,
+        []
+      ],
+      [
+        "rate",
+        false,
+        []
+      ],
+      [
+        "path",
+        false,
+        []
+      ],
+      [
+        "grit",
+        false,
+        []
+      ],
+      [
+        "detune",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
 }

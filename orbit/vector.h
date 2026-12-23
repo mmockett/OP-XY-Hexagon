@@ -3,7 +3,7 @@
 // controls and their units, the orbit's paths, the vector's corner weights,
 // and the header's captions. Integer arithmetic only, 32-bit.
 #include "waves.h"
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 
 namespace orbit {
 using opxy::i32;

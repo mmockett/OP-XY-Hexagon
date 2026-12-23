@@ -41,12 +41,12 @@ void start(Input& input, const double* c) {
     prepare(input, c);
     std::memset(&frame, 0, sizeof frame);
     hollow::display_reset(state);
-    hollow::display(state, input, frame);
+    hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
 }
 // Runs one frame and counts what it changed.
 int step(Input& input, int* outlines, const char* name, int t) {
     last = frame;
-    hollow::display(state, input, frame);
+    hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     if (!valid(frame)) { std::printf("FAIL %s, frame %d: not valid\n", name, t); ++failures; }
     int changed = 0, reloads = 0;
     for (unsigned i = 0; i < hollow::Frame::node_count; ++i) {
@@ -97,7 +97,7 @@ void play(const double* c, int notes, int hold, int tail, bool to_rest, const ch
     top = peak > top ? peak : top;
     most_reloads = reloads > most_reloads ? reloads : most_reloads;
     if (to_rest) {
-        for (int t = 0; t < 3600; ++t) hollow::display(state, input, frame);
+        for (int t = 0; t < 3600; ++t) hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         int moved = 0;
         for (int t = 0; t < 30; ++t) moved += step(input, 0, name, t);
         if (moved) { std::printf("FAIL %s: %d nodes changed at rest\n", name, moved); ++failures; }
@@ -133,10 +133,10 @@ double apart(const hollow::Frame& a, const hollow::Frame& b) {
 void pose(const double* c, int notes, int frames, hollow::Frame& out) {
     Input input;
     start(input, c);
-    for (int t = 0; t < 30; ++t) hollow::display(state, input, frame);
+    for (int t = 0; t < 30; ++t) hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     input.note_serial += notes;
     input.held_notes = notes;
-    for (int t = 0; t < frames; ++t) hollow::display(state, input, frame);
+    for (int t = 0; t < frames; ++t) hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     out = frame;
 }
 // Compares a control at 0 and 1, and in steps of 8 for dead stretches.
@@ -230,7 +230,7 @@ int main() {
             start(input, c);
             input.note_serial += notes;
             input.held_notes = notes;
-            for (int t = 0; t < 30; ++t) hollow::display(state, input, frame);
+            for (int t = 0; t < 30; ++t) hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             for (int pass = 0; pass < 2; ++pass)
                 for (int v = 0; v < 128; ++v) {
                     input.slots[k] = q31((pass ? 127 - v : v) / 127.0);
@@ -251,8 +251,8 @@ int main() {
         for (int i = 0; i < 6; ++i) {
             input.slots[1] = q31(stops[i]);
             input.parameters[1] = input.slots[1];
-            for (int t = 0; t < 4; ++t) hollow::display(state, input, frame);     // caught mid swap by the next stop
-            if (i % 2) for (int t = 0; t < 60; ++t) hollow::display(state, input, frame);
+            for (int t = 0; t < 4; ++t) hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);     // caught mid swap by the next stop
+            if (i % 2) for (int t = 0; t < 60; ++t) hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (i % 2 == 0) continue;
             other = frame;
             Input fresh;
@@ -273,8 +273,8 @@ int main() {
         input.reduced_motion = 1;
         input.note_serial++;
         input.held_notes = 1;
-        hollow::display(state, input, frame);
-        hollow::display(state, input, frame);
+        hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
+        hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         int moved = 0;
         for (int t = 0; t < 60; ++t) moved += step(input, 0, "reduced motion", t);
         if (moved) { std::printf("FAIL reduced motion: %d nodes changed\n", moved); ++failures; }

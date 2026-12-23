@@ -1,6 +1,6 @@
 #pragma once
 // Written by tools/make_tables.py: edit there and run it.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace bend { namespace tables {
 // -cos(2 pi i / 2048), Q15, i = 0..2048 (the last a guard for interpolation).

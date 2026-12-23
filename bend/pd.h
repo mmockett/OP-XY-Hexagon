@@ -23,7 +23,7 @@
 // three knots (or r x for the reso waves) in wrapping 32-bit arithmetic: the
 // output phase is Q32, one cycle the whole word, so whole cycles fall away.
 // Integer arithmetic only, and no division but the band limit's, once a block.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 #include "tables.h"
 
 namespace bend {

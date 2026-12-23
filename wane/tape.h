@@ -10,7 +10,7 @@
 // Units: shapes are Q15 (32767 is one); pitch is Q16 octaves (65536 is an
 // octave, 54.6 a cent). Everything is 32-bit integer arithmetic; the hash's two
 // 32-bit multiplies run a few times a block, never per sample.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace wane { namespace tape {
 using opxy::i32;

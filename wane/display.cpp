@@ -3,7 +3,7 @@
 
 namespace wane {
 // Header captions in the units each control plays: the shape's name, cents for
-// the pitch controls, 0..100 amounts for warmth and age.
+// the pitch controls, 00..99 amounts for warmth and age.
 inline void caption_cents(char* out, opxy::i32 octaves) {
     const opxy::u32 tenths = controls::cent_tenths(octaves);
     char text[6];
@@ -193,39 +193,43 @@ inline void display_reset(DisplayState& state) {
     state.initialized = 0;   // the next frame re-baselines notes and redraws every outline
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace controls;
     using namespace screen;
-    const char* const titles[8] = {"Shape", "Detune", "Drift", "Warmth", "Wow", "Flutter", "Sag", "Age"};
-    char values[8][header_capacity];
-    const tape::Depths tape_depths = tape::depths(input.slots[WOW], input.slots[FLUTTER], input.slots[SAG]);
-    copy(values[SHAPE], header_capacity, shape_name(input.slots[SHAPE]));
-    const i32 detune_depth = tape::along(input.slots[DETUNE], detune_curve);
-    const i32 drift_depth = tape::along(input.slots[DRIFT], drift_curve);
-    caption_cents(values[DETUNE], detune_depth);
-    caption_cents(values[DRIFT], drift_depth);
-    header_amount(values[WARMTH], header_capacity, input.slots[WARMTH]);
-    caption_cents(values[WOW], tape_depths.wow);
-    caption_cents(values[FLUTTER], tape_depths.flutter);
-    caption_cents(values[SAG], tape_depths.sag);
-    header_amount(values[AGE], header_capacity, input.slots[AGE]);
-    const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 5, 6, 7}};
-    page_header(state.header, input, frame, titles, values, node::header, slots);
+    using params::Id;
+    const params::Values values{input.slots().data()};
+    const tape::Depths tape_depths = tape::depths(values.wow().toQ31(), values.flutter().toQ31(), values.sag().toQ31());
+    const i32 detune_depth = tape::along(values.detune().toQ31(), detune_curve);
+    const i32 drift_depth = tape::along(values.drift().toQ31(), drift_curve);
+    opxy::ui::ParameterHeader<params::kTable> header{state.header};
+    header.setCaption(Id::Shape, shape_name(values.shape().toQ31()));
+    const auto cents = [](auto& target, Id id, i32 depth) {
+        char text[header_capacity];
+        caption_cents(text, depth);
+        target.setCaption(id, text);
+    };
+    cents(header, Id::Detune, detune_depth);
+    cents(header, Id::Drift, drift_depth);
+    cents(header, Id::Wow, tape_depths.wow);
+    cents(header, Id::Flutter, tape_depths.flutter);
+    cents(header, Id::Sag, tape_depths.sag);
+    header.draw(input, frame, node::header);
 
-    const i32 shape = amount(input.slots[SHAPE]), warmth = amount(input.slots[WARMTH]);
-    const i32 age = amount(input.slots[AGE]);
+    const i32 shape = amount(values.shape().toQ31()), warmth = amount(values.warmth().toQ31());
+    const i32 age_word = values.age().toQ31();
+    const i32 age = amount(age_word);
     const Amounts& amounts = tape_depths;
 
     // Notes: a needle lights for each held pitch (up to eight); each start
     // kicks its needle and sags the tape. A reset or a new track only takes a
     // baseline, and reduced motion leaves the kicks and sags out.
     const NoteEvents events = state.notes.update(input);
-    const u32 held = input.held_notes <= 128 ? input.held_notes : 0;
+    const u32 held = input.heldNotes().valueOr(0);
     const u32 lit = held > 8 ? 8 : held;
-    const bool reduced = input.reduced_motion != 0;
-    const bool fresh = !state.initialized || state.track != input.track;
-    const bool struck = !fresh && (input.note_serial != state.serial || events.hold_started);
+    const bool reduced = input.reducedMotion();
+    const bool fresh = !state.initialized || state.track != input.track().firmwareIndex();
+    const bool struck = !fresh && (input.noteSerial() != state.serial || events.hold_started);
     u32& now = state.clock.blocks;
     if (fresh) {
         state.clock.rest = 0;
@@ -240,8 +244,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         if (struck) { state.sag_before = state.sag_last; state.sag_last = at; }
     }
     state.initialized = 1;
-    state.track = input.track;
-    state.serial = input.note_serial;
+    state.track = input.track().firmwareIndex();
+    state.serial = input.noteSerial();
     state.lit = lit;
 
     // The tape's speed eases to running while notes are held and back to a
@@ -249,15 +253,16 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // With the track's amp envelope known it runs as the sound does: it gathers
     // speed over the attack, runs at the sustain's level while notes are held
     // and slows to a stop over the release (amp.h), still easing within 0.15 s.
-    const i32 dt = clamp(input.elapsed, 0, 102);
-    const i32 target = envelope_known(input.amp)
-        ? amp::follow(state.amp, input.amp, held != 0, struck, dt, fresh || reduced) >> 5
+    const i32 dt = clamp(input.elapsed(), 0, 102);
+    const auto envelope = input.ampEnvelope();
+    const i32 target = envelope
+        ? amp::follow(state.amp, envelope.value(), held != 0, struck, dt, fresh || reduced) >> 5
         : held ? unit : 0;
     if (reduced) state.hold = 0;
     else if (fresh) state.hold = target;
     else if (state.hold != target) {
         state.hold = target + floor_q10((state.hold - target) *
-                                        static_cast<i32>(page_header_detail::remaining(static_cast<u32>(dt)) >> 6));
+                                        static_cast<i32>(opxy::ui::easing::remaining(static_cast<u32>(dt)) >> 6));
         if (state.hold - target < 8 && target - state.hold < 8) state.hold = target;
     }
     const i32 run = dt * state.hold >> 10;   // Q10 seconds of tape this frame
@@ -278,11 +283,11 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         Frame::path_type& path = frame.paths[node::wave];
         const u32 key = tape::hash(static_cast<u32>(shape) << 16 ^ static_cast<u32>(warmth)) | 1u;
         if (fresh || path.key != key) { oscillator(path, shape, warmth, 0); path.key = key; }
-        place(frame, node::wave, 51 * unit, 134 * unit, unit, 0, keep);
+        place(frame, node::wave, 51 * unit, 134 * unit, unit, 0, Paint::keep);
         Frame::path_type& twin = frame.paths[node::twin];
         const u32 twin_key = tape::hash(key ^ (state.beat >> 16) * 0x9e3779b9u) | 1u;
         if (fresh || twin.key != twin_key) { oscillator(twin, shape, warmth, state.beat >> 16); twin.key = twin_key; }
-        if (detune_depth) place(frame, node::twin, 51 * unit, 134 * unit, unit, 0, keep);
+        if (detune_depth) place(frame, node::twin, 51 * unit, 134 * unit, unit, 0, Paint::keep);
         else hide(frame, node::twin);
     }
 
@@ -300,9 +305,9 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             angle -= (kick * tape_depths.sag >> 15) * 21 >> 10;               // 201 (0.35 rad) at 180 cents
         }
         const i32 x = needle_x + static_cast<i32>(k) * needle_step;
-        place(frame, node::needle + k, x, needle_y, unit, on ? needle_lit : needle_dim, fill_and_stroke);
+        place(frame, node::needle + k, x, needle_y, unit, on ? needle_lit : needle_dim, Paint::fill_and_stroke);
         turn(frame, node::needle + k, rotation(angle));
-        place(frame, node::pivot + k, x, needle_y, unit, on ? pivot_lit : pivot_dim, fill_and_stroke);
+        place(frame, node::pivot + k, x, needle_y, unit, on ? pivot_lit : pivot_dim, Paint::fill_and_stroke);
     }
 
     // The window: the packs share one tape, the played side growing as the
@@ -311,21 +316,21 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const u32 progress = (progress_start + (state.wound >> 10)) >> 4;   // Q12
     for (u32 h = 0; h < 2; ++h) {
         const u32 radius = root(hub_area + tape_area * (h ? progress : 4096u - progress));   // Q8 mm
-        place(frame, node::pack + h, hub_x[h], hub_y, static_cast<i32>(radius * 4u / 13u), 0, keep);
+        place(frame, node::pack + h, hub_x[h], hub_y, static_cast<i32>(radius * 4u / 13u), 0, Paint::keep);
         for (u32 k = 0; k < node::rings; ++k) {
-            if ((27392u + 4096u * (k + 1)) / 10u < radius) place(frame, node::ring + node::rings * h + k, 0, 0, unit, 0, keep);
+            if ((27392u + 4096u * (k + 1)) / 10u < radius) place(frame, node::ring + node::rings * h + k, 0, 0, unit, 0, Paint::keep);
             else hide(frame, node::ring + node::rings * h + k);
         }
         const Turn reel = rotation(static_cast<i32>(state.turn >> 10));
         for (u32 k = 0; k < node::teeth; ++k) {
-            place(frame, node::tooth + node::teeth * h + k, hub_x[h], hub_y, unit, 0, keep);
+            place(frame, node::tooth + node::teeth * h + k, hub_x[h], hub_y, unit, 0, Paint::keep);
             turn(frame, node::tooth + node::teeth * h + k, reel);
         }
     }
 
     // The label's stripes fade in three steps of age.
     const u32 worn = age < 11141 ? 0 : age < 21955 ? 1 : 2;
-    for (u32 i = 0; i < 3; ++i) place(frame, node::stripe + i, 0, 0, unit, stripe_shades[worn][i], fill_and_stroke);
+    for (u32 i = 0; i < 3; ++i) place(frame, node::stripe + i, 0, 0, unit, stripe_shades[worn][i], Paint::fill_and_stroke);
 
     // The tape at the head, its recent speed travelling along it.
     {
@@ -337,15 +342,15 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             tape_ribbon(frame, state, amounts);
             frame.paths[node::tape].key = frame.paths[node::tape + 1].key = key;
         }
-        for (u32 h = 0; h < 2; ++h) place(frame, node::tape + h, tape_x[h], tape_y, unit, tape_bright, stroke);
+        for (u32 h = 0; h < 2; ++h) place(frame, node::tape + h, tape_x[h], tape_y, unit, tape_bright, Paint::stroke);
     }
 
     // Age wears the cassette, still: dust and grime, scratches, scuffed and
     // chipped edges, the label's print rubbed and torn and its corners peeling.
     // Each piece is authored in place and shows or hides at once as age turns.
-    const u32 percent = input.slots[AGE] < 0 ? 0 : ((static_cast<u32>(input.slots[AGE]) >> 10) * 100 + (1u << 20)) >> 21;
+    const u32 percent = ((static_cast<u32>(age_word) >> 10) * 100 + (1u << 20)) >> 21;
     for (u32 k = 0; k < node::wears; ++k) {
-        if (wear_from[k] <= percent && percent < wear_until[k]) place(frame, node::wear + k, 0, 0, unit, 0, keep);
+        if (wear_from[k] <= percent && percent < wear_until[k]) place(frame, node::wear + k, 0, 0, unit, 0, Paint::keep);
         else hide(frame, node::wear + k);
     }
 }

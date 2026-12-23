@@ -3,7 +3,7 @@
 // the controls and the note. Audio and the screen read the same numbers here,
 // so a display can draw a body's modes (frequency ratios and levels) without
 // any audio state. Nothing in this header changes at run time.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace hollow {
 using opxy::i32;

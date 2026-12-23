@@ -1,7 +1,7 @@
 #include "core.h"
 #include "sine.h"
-#include <opxy/q15.hpp>
-#include <opxy/q31.hpp>
+#include <opxy/math/Q15.hpp>
+#include <opxy/math/Q31.hpp>
 
 // Hollow: a resonator choir. A breath (noise) and a soft bow (a pulse train at
 // the note's pitch, whose harmonics fall away as Bright closes) drive eight

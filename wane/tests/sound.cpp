@@ -11,6 +11,7 @@
 namespace {
 using wane::i32;
 using wane::u32;
+using wane::params::Id;
 const unsigned frames = opxy::block_frames;
 const i32 full = 0x7fffffff;
 const i32 half = 0x20AAAAAB;   // definition.json outputPeakQ31
@@ -33,7 +34,7 @@ struct Controls {
         const double defaults[8] = {0.5, 0.4, 0, 0.2, 0, 0, 0, 0};
         for (unsigned i = 0; i < 8; ++i) p[i] = word(defaults[i]);
     }
-    Controls& set(unsigned slot, double value) { p[slot] = word(value); return *this; }
+    Controls& set(Id slot, double value) { p[static_cast<unsigned>(slot)] = word(value); return *this; }
 };
 
 // A tape and up to eight voices, rendered as the device does: each sounding
@@ -60,10 +61,11 @@ double rms(const double* x, unsigned n) {
 }
 // The amplitude of one frequency in a signal (Goertzel, Hann-windowed).
 double amplitude(const double* x, unsigned n, double hz) {
-    const double w = 2 * M_PI * hz / 44100.0, k = 2 * std::cos(w);
+    constexpr double pi = 3.14159265358979323846;
+    const double w = 2 * pi * hz / 44100.0, k = 2 * std::cos(w);
     double s1 = 0, s2 = 0, window = 0;
     for (unsigned i = 0; i < n; ++i) {
-        const double hann = 0.5 - 0.5 * std::cos(2 * M_PI * i / n);
+        const double hann = 0.5 - 0.5 * std::cos(2 * pi * i / n);
         const double s0 = x[i] * hann + k * s1 - s2;
         s2 = s1;
         s1 = s0;
@@ -115,7 +117,7 @@ void extremes() {
         for (unsigned corner = 0; corner < 128; ++corner)
             for (unsigned h = 0; h < 3; ++h) {
                 Controls c;
-                c.set(wane::controls::SHAPE, shapes[s]);
+                c.set(Id::Shape, shapes[s]);
                 for (unsigned k = 0; k < 7; ++k) c.p[k + 1] = (corner >> k) & 1 ? full : 0;
                 rig = Rig(pitches[h]);
                 rig.play(0);
@@ -163,7 +165,7 @@ void defaults_clean() {
     Controls c;
     for (unsigned v = 0; v < 4; ++v) rig.play(v);
     bool still = true;
-    const i32 spread = wane::tape::along(c.p[wane::controls::DETUNE], wane::controls::detune_curve) >> 1;
+    const i32 spread = wane::tape::along(c.p[static_cast<unsigned>(Id::Detune)], wane::controls::detune_curve) >> 1;
     for (unsigned b = 0; b < 4000; ++b) {
         if (b % 700 == 350) wane::start(rig.voices[b % 4], rig.shared, b % 4 + 1);
         for (unsigned v = 0; v < 4; ++v) {
@@ -192,14 +194,14 @@ void defaults_clean() {
 void shared_tape() {
     rig = Rig(220);
     Controls c;
-    c.set(wane::controls::WOW, 1).set(wane::controls::FLUTTER, 1).set(wane::controls::DRIFT, 0.5)
-     .set(wane::controls::DETUNE, 0);
+    c.set(Id::Wow, 1).set(Id::Flutter, 1).set(Id::Drift, 0.5)
+     .set(Id::Detune, 0);
     for (unsigned v = 0; v < 3; ++v) rig.play(v);
     const unsigned blocks = 6000;
     static double first[6000], second[6000], third[6000];
     bool mirrored = true;
-    const wane::tape::Depths d = wane::tape::depths(c.p[wane::controls::WOW], c.p[wane::controls::FLUTTER],
-                                                    c.p[wane::controls::SAG]);
+    const wane::tape::Depths d = wane::tape::depths(c.p[static_cast<unsigned>(Id::Wow)], c.p[static_cast<unsigned>(Id::Flutter)],
+                                                    c.p[static_cast<unsigned>(Id::Sag)]);
     for (unsigned b = 0; b < blocks; ++b) {
         for (unsigned v = 0; v < 3; ++v) rig.render(v, c);
         first[b] = rig.voices[0].offset[0] / cent;
@@ -216,7 +218,7 @@ void shared_tape() {
     std::snprintf(swing, sizeof swing, "tape: full wow and flutter swing %.0f to %.0f cents", low, high);
     check(high - low > 250 && low > -380 && high < 230, swing);
     // Without drift, every voice follows the tape exactly.
-    c.set(wane::controls::DRIFT, 0);
+    c.set(Id::Drift, 0);
     bool exact = true;
     for (unsigned b = 0; b < 500; ++b)
         for (unsigned v = 0; v < 3; ++v) {
@@ -316,7 +318,7 @@ void start_sag() {
     for (unsigned k = 0; k < 3; ++k) {
         rig = Rig(220);
         Controls c;
-        c.set(wane::controls::SAG, settings[k]).set(wane::controls::DETUNE, 0);
+        c.set(Id::Sag, settings[k]).set(Id::Detune, 0);
         rig.play(0);
         for (unsigned b = 0; b < 2000; ++b) rig.render(0, c);
         rig.play(1);   // the second note sags the first one too
@@ -355,7 +357,7 @@ void detune_and_drift() {
     for (unsigned k = 0; k < 4; ++k) {
         rig = Rig(440);
         Controls c;
-        c.set(wane::controls::DETUNE, settings[k]);
+        c.set(Id::Detune, settings[k]);
         rig.play(0);
         rig.render(0, c);
         rig.render(0, c);
@@ -371,7 +373,7 @@ void detune_and_drift() {
     // Drift: each note starts its own distance off, and the voice wanders.
     rig = Rig(440);
     Controls c;
-    c.set(wane::controls::DRIFT, 1).set(wane::controls::DETUNE, 0);
+    c.set(Id::Drift, 1).set(Id::Detune, 0);
     rig.play(0);
     double starts[12], low = 1e9, high = -1e9;
     for (unsigned n = 0; n < 12; ++n) {
@@ -393,21 +395,21 @@ void detune_and_drift() {
 // Shape: sine, triangle, saw, square and pulse, band-limited.
 void shapes() {
     Controls c;
-    c.set(wane::controls::DETUNE, 0).set(wane::controls::WARMTH, 0);
+    c.set(Id::Detune, 0).set(Id::Warmth, 0);
     const double f = 441;
-    unsigned n = capture(c.set(wane::controls::SHAPE, 0), f, 1024, true);
+    unsigned n = capture(c.set(Id::Shape, 0), f, 1024, true);
     const double sine1 = amplitude(sound, n, f), sine2 = amplitude(sound, n, 2 * f), sine3 = amplitude(sound, n, 3 * f);
-    n = capture(c.set(wane::controls::SHAPE, 0.125), f, 1024, true);
+    n = capture(c.set(Id::Shape, 0.125), f, 1024, true);
     const double between1 = amplitude(sound, n, f);
-    n = capture(c.set(wane::controls::SHAPE, 0.25), f, 1024, true);
+    n = capture(c.set(Id::Shape, 0.25), f, 1024, true);
     const double tri1 = amplitude(sound, n, f), tri2 = amplitude(sound, n, 2 * f), tri3 = amplitude(sound, n, 3 * f);
     const double tri_bright = brightness(sound, n);
-    n = capture(c.set(wane::controls::SHAPE, 0.5), f, 1024, true);
+    n = capture(c.set(Id::Shape, 0.5), f, 1024, true);
     const double saw1 = amplitude(sound, n, f), saw2 = amplitude(sound, n, 2 * f), saw3 = amplitude(sound, n, 3 * f);
     const double saw_bright = brightness(sound, n);
-    n = capture(c.set(wane::controls::SHAPE, 0.8), f, 1024, true);
+    n = capture(c.set(Id::Shape, 0.8), f, 1024, true);
     const double square1 = amplitude(sound, n, f), square2 = amplitude(sound, n, 2 * f), square3 = amplitude(sound, n, 3 * f);
-    n = capture(c.set(wane::controls::SHAPE, 1), f, 1024, true);
+    n = capture(c.set(Id::Shape, 1), f, 1024, true);
     const double pulse1 = amplitude(sound, n, f), pulse2 = amplitude(sound, n, 2 * f);
     std::printf("shape: sine h2 %.4f h3 %.4f, sine/tri level %.3f %.3f, triangle h3 %.3f, saw h2 %.3f h3 %.3f, "
                 "square h2 %.3f h3 %.3f, pulse h2 %.3f\n", sine2 / sine1, sine3 / sine1, sine1 / tri1, between1 / tri1,
@@ -423,7 +425,7 @@ void shapes() {
     check(saw_bright > 3 * tri_bright, "shape: the saw is not brighter than the triangle");
     // Band-limited: a saw at 3 kHz folds its 15th harmonic (45 kHz) to 900 Hz;
     // PolyBLEP keeps it well below the naive saw's -23.5 dB.
-    n = capture(c.set(wane::controls::SHAPE, 0.5), 3000, 1024, true);
+    n = capture(c.set(Id::Shape, 0.5), 3000, 1024, true);
     const double alias = amplitude(sound, n, 900) / amplitude(sound, n, 3000);
     char what[80];
     std::snprintf(what, sizeof what, "shape: the saw aliases (%.1f dB at 900 Hz)", 20 * std::log10(alias));
@@ -434,20 +436,20 @@ void shapes() {
 // Warmth and age darken the sound; age adds hiss under the music.
 void tone() {
     Controls c;
-    c.set(wane::controls::DETUNE, 0);
+    c.set(Id::Detune, 0);
     double bright[3];
     const double warmth[3] = {0, 0.5, 1};
     for (unsigned k = 0; k < 3; ++k) {
         Controls w(c);
-        bright[k] = brightness(sound, capture(w.set(wane::controls::WARMTH, warmth[k]), 220, 512));
+        bright[k] = brightness(sound, capture(w.set(Id::Warmth, warmth[k]), 220, 512));
     }
     check(bright[0] > 1.5 * bright[1] && bright[1] > 1.5 * bright[2], "warmth: more warmth is not darker");
     Controls aged(c);
-    aged.set(wane::controls::WARMTH, 0);
+    aged.set(Id::Warmth, 0);
     const unsigned n = capture(aged, 220.5, 512);
     const double clean = amplitude(sound, n, 15000.5) / rms(sound, n);
     const double clear = amplitude(sound, n, 4410) / amplitude(sound, n, 220.5);
-    const unsigned m = capture(aged.set(wane::controls::AGE, 1), 220.5, 512);
+    const unsigned m = capture(aged.set(Id::Age, 1), 220.5, 512);
     const double hissy = amplitude(sound, m, 15000.5) / rms(sound, m);
     check(hissy > 3 * clean, "age: no hiss");
     check(amplitude(sound, m, 4410) / amplitude(sound, m, 220.5) < 0.1 * clear, "age: no high-frequency loss");
@@ -461,11 +463,11 @@ void sweeps() {
     double wow[5], flutter[5], drift[5];
     for (unsigned q = 0; q < 5; ++q) {
         double* into[3] = {wow, flutter, drift};
-        const unsigned slots[3] = {wane::controls::WOW, wane::controls::FLUTTER, wane::controls::DRIFT};
+        const Id slots[3] = {Id::Wow, Id::Flutter, Id::Drift};
         for (unsigned k = 0; k < 3; ++k) {
             rig = Rig(220);
             Controls c;
-            c.set(wane::controls::DETUNE, 0).set(slots[k], quarters[q]);
+            c.set(Id::Detune, 0).set(slots[k], quarters[q]);
             rig.play(0);
             double low = 0, high = 0;
             for (unsigned b = 0; b < 20 * 689; ++b) {
@@ -500,11 +502,11 @@ void sweeps() {
     double warm[5], aged[5], hiss[5];
     for (unsigned q = 0; q < 5; ++q) {
         Controls c;
-        c.set(wane::controls::DETUNE, 0).set(wane::controls::WARMTH, quarters[q]);
+        c.set(Id::Detune, 0).set(Id::Warmth, quarters[q]);
         unsigned n = capture(c, 220.5, 1024, true);
         warm[q] = 20 * std::log10(amplitude(sound, n, 4410) / amplitude(sound, n, 220.5));
         Controls a;
-        a.set(wane::controls::DETUNE, 0).set(wane::controls::WARMTH, 0).set(wane::controls::AGE, quarters[q]);
+        a.set(Id::Detune, 0).set(Id::Warmth, 0).set(Id::Age, quarters[q]);
         n = capture(a, 220.5, 1024, true);
         aged[q] = 20 * std::log10(amplitude(sound, n, 4410) / amplitude(sound, n, 220.5));
         hiss[q] = 20 * std::log10(amplitude(sound, n, 15104) / rms(sound, n) + 1e-12);
@@ -585,13 +587,13 @@ double ribbon_swing(double tape_controls, bool* valid, bool* distinct) {
     std::memset(&input, 0, sizeof input);
     input.amp.attack = input.amp.decay = input.amp.sustain = input.amp.release = opxy::draw::envelope_unavailable;   // unknown: tests/envelope.cpp has it known
     for (unsigned k = 0; k < 8; ++k) input.slots[k] = word(k >= 4 && k < 7 ? tape_controls : 1);
-    input.slots[wane::controls::DRIFT] = word(tape_controls);
+    input.slots[static_cast<unsigned>(Id::Drift)] = word(tape_controls);
     input.track = 1;
     double low = 0, high = 0;
     for (unsigned f = 0; f < 3000; ++f) {
         input.elapsed = 17;   // Q10 seconds: 60 frames a second
         if (f % 20 == 5) { ++input.note_serial; input.held_notes = 1 + (f / 20) % 8; }
-        wane::display(state, input, frame);
+        wane::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         *valid = *valid && opxy::draw::valid(frame);
         for (unsigned h = 0; h < 2; ++h) {
             const auto& path = frame.paths[wane::node::tape + h];
@@ -618,14 +620,14 @@ unsigned wear_shown(double age, bool* still) {
     std::memset(&input, 0, sizeof input);
     input.amp.attack = input.amp.decay = input.amp.sustain = input.amp.release = opxy::draw::envelope_unavailable;   // unknown: tests/envelope.cpp has it known
     for (unsigned k = 4; k < 7; ++k) input.slots[k] = word(1);
-    input.slots[wane::controls::AGE] = word(age);
+    input.slots[static_cast<unsigned>(Id::Age)] = word(age);
     input.track = 1;
     i32 first[2 * wane::node::wears];
     unsigned shown = 0;
     for (unsigned f = 0; f < 600; ++f) {
         input.elapsed = 17;
         if (f % 20 == 5) { ++input.note_serial; input.held_notes = 1 + (f / 20) % 8; }
-        wane::display(state, input, frame);
+        wane::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         for (unsigned k = 0; k < wane::node::wears; ++k) {
             const opxy::draw::Node& n = frame.nodes[wane::node::wear + k];
             if (!f) {

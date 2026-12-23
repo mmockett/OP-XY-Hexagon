@@ -42,7 +42,7 @@ struct Player {
     // One frame, 17 ms after the last; whether it is valid with distinct outline points.
     bool tick(u32 elapsed = 17) {
         input.elapsed = static_cast<i32>(elapsed);
-        moth::display(state, input, frame);
+        moth::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         bool ok = opxy::draw::valid(frame);
         for (u32 p = 0; p < moth::Frame::path_count; ++p)
             for (u32 i = 0; i < moth::Frame::point_count; ++i)

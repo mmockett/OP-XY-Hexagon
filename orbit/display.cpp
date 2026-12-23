@@ -148,7 +148,7 @@ inline void conceal(Frame& frame, Budget& budget, u32 node) {
 // A dot in the field; too small or too dim to see, hidden.
 inline void dot(Frame& frame, Budget& budget, u32 node, const Point& p, i32 scale, i32 grey, Paint paint,
                 i32 slack = 0, i32 scale_slack = 0) {
-    if (scale < 16 || (paint == stroke && grey < 512)) { conceal(frame, budget, node); return; }
+    if (scale < 16 || (paint == opxy::draw::Paint::stroke && grey < 512)) { conceal(frame, budget, node); return; }
     ask(frame, budget, node, screen_x(p), screen_y(p), clamp(scale, 16, 2 * unit), static_cast<u32>(shade_of(grey)), paint, slack, scale_slack);
 }
 
@@ -181,7 +181,7 @@ inline void trail(Frame& frame, Budget& budget, Note& v, u32 k, u32 rank, const 
             const u32 s = (v.head + most - v.filled) % most;
             const Point p = point_at(f.centre, v.phase - ((v.filled + 1) * gap << 16), f.radius, f.path, true);
             --budget.left;
-            place(frame, first + s, screen_x(p), screen_y(p), unit, 0, fill_and_stroke);
+            place(frame, first + s, screen_x(p), screen_y(p), unit, 0, opxy::draw::Paint::fill_and_stroke);
             ++v.filled;
         }
     } else if (since >= gap && gap && budget.left > 0) {
@@ -195,7 +195,7 @@ inline void trail(Frame& frame, Budget& budget, Note& v, u32 k, u32 rank, const 
             v.filled = v.filled + 1 < ring ? v.filled + 1 : ring;
             --budget.left;
             place(frame, first + v.head, screen_x(here), screen_y(here), (trail_radius[0] << 10) / trail_r,
-                  static_cast<u32>(shade_of((bright * trail_share[0]) >> 10)), fill_and_stroke);
+                  static_cast<u32>(shade_of((bright * trail_share[0]) >> 10)), opxy::draw::Paint::fill_and_stroke);
         }
     }
     for (u32 s = 0; s < node::trails; ++s) {
@@ -221,10 +221,10 @@ inline void display_reset(DisplayState& state) {
     state.initialized = 0;   // the next frame takes a baseline and shows the end state
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
-    const i32* slots = input.slots;
+    const i32* slots = input.slots().data();
 
     // The header, in the controls' units, as the board writes them.
     const char* const titles[8] = {"Bank", "X", "Y", "Orbit", "Rate", "Path", "Grit", "Detune"};
@@ -242,11 +242,11 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
 
     // Time, and how much of each ease is left this frame.
     const NoteEvents events = state.notes.update(input);
-    const bool fresh = !state.initialized || state.track != input.track;
-    const bool reduced = input.reduced_motion != 0;
-    const i32 dt = fresh ? 0 : clamp(input.elapsed, 0, 102);
+    const bool fresh = !state.initialized || state.track != input.track().firmwareIndex();
+    const bool reduced = input.reducedMotion() != 0;
+    const i32 dt = fresh ? 0 : clamp(input.elapsed(), 0, 102);
     const u32 keep = fresh || reduced ? 0u : page_header_detail::remaining(static_cast<u32>(dt));
-    const u32 held = input.held_notes <= 128 ? input.held_notes : 0;
+    const u32 held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128 ? input.heldNotes().valueOr(opxy::draw::notes_unavailable) : 0;
     const u32 lit_count = held > 8 ? 8 : held;
 
     // The controls as drawn, each easing to where it is set.
@@ -273,7 +273,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // The notes: a point for each held one (up to eight), starting at the top
     // of the path; released, it coasts to a stop and fades. A new start of a
     // pitch already held restarts the newest point.
-    const bool started = !fresh && (input.note_serial != state.serial || events.hold_started);
+    const bool started = !fresh && (input.noteSerial() != state.serial || events.hold_started);
     u32 struck = 0;   // the notes started this frame, a bit each
     for (u32 k = 0; k < 8; ++k) {
         Note& v = state.voices[k];
@@ -309,18 +309,18 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     if (fresh) state.newest = lit_count ? lit_count - 1 : 0;
     if (lit_count && state.newest >= lit_count) state.newest = lit_count - 1;
     state.initialized = 1;
-    state.track = input.track;
-    state.serial = input.note_serial;
+    state.track = input.track().firmwareIndex();
+    state.serial = input.noteSerial();
     state.held = lit_count;
     // Each point's light: 1 while its note is held, 0 once released. With the
     // track's amp envelope known it follows its note's envelope instead (amp.h),
     // so a point travels and glows as long as its note sounds, slowing and
     // fading over the release.
-    const bool known = envelope_known(input.amp);
+    const bool known = envelope_known(input.ampEnvelope().valueOr({-1, -1, -1, -1}));
     i32 sounding = 0;
     for (u32 k = 0; k < 8; ++k) {
         Note& v = state.voices[k];
-        const i32 target = known ? amp::follow(state.amps[k], input.amp, v.on != 0, (struck >> k) & 1u, dt, fresh || reduced) >> 5
+        const i32 target = known ? amp::follow(state.amps[k], input.ampEnvelope().valueOr({-1, -1, -1, -1}), v.on != 0, (struck >> k) & 1u, dt, fresh || reduced) >> 5
                                  : v.on ? unit : 0;
         v.level = keep ? ease(v.level, target, keep) : target;
         if (v.level < 10) v.level = 0;
@@ -406,7 +406,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         for (u32 i = 0; i < 32; ++i) line[i] = scope.at(i, 0);
         ribbon(line, 32, 307, points);
         if (outline(frame.paths[node::wave], points)) --budget.left;
-        place(frame, node::wave, scope_x, scope_y, scope_scale, static_cast<u32>(shade_of(8 * unit + 6 * lit)), stroke);
+        place(frame, node::wave, scope_x, scope_y, scope_scale, static_cast<u32>(shade_of(8 * unit + 6 * lit)), opxy::draw::Paint::stroke);
         // The beam: as long as a note sounds a bead sweeps the wave, whatever
         // the controls are, so a held note never looks finished. It rides the
         // line just drawn.
@@ -416,7 +416,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const i32 f = static_cast<i32>((along >> 6) & 1023u);
             const i32 bx = line[i].x + ((line[i + 1].x - line[i].x) * f >> 10), by = line[i].y + ((line[i + 1].y - line[i].y) * f >> 10);
             ask(frame, budget, node::beam, scope_x + (bx * scope_scale >> 10), scope_y + (by * scope_scale >> 10), unit,
-                static_cast<u32>(shade_of(9 * lit + 6 * unit)), fill_and_stroke);
+                static_cast<u32>(shade_of(9 * lit + 6 * unit)), opxy::draw::Paint::fill_and_stroke);
         } else {
             conceal(frame, budget, node::beam);
         }
@@ -430,7 +430,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             ribbon(line, 32, 192, points);
             if (outline(frame.paths[node::twin], points)) --budget.left;
         }
-        if (twin) place(frame, node::twin, scope_x, scope_y, scope_scale, static_cast<u32>(shade_of(4 * unit + 3 * lit)), stroke);
+        if (twin) place(frame, node::twin, scope_x, scope_y, scope_scale, static_cast<u32>(shade_of(4 * unit + 3 * lit)), opxy::draw::Paint::stroke);
         else hide(frame, node::twin);
     }
     if (fresh || slot == 3) {
@@ -461,7 +461,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         }
         if (outline(frame.paths[node::comb], points)) --budget.left;
         place(frame, node::comb, scope_x, scope_y, scope_scale,
-              static_cast<u32>(shade_of(unit + ((2 * morph >> 5) * (410 + (614 * lit >> 10)) >> 10))), stroke);
+              static_cast<u32>(shade_of(unit + ((2 * morph >> 5) * (410 + (614 * lit >> 10)) >> 10))), opxy::draw::Paint::stroke);
     }
     // The notes, from the newest. Each is a point with a trail; the newest has
     // a ring and a spoke, and each has a ping as it starts. A note struck with a
@@ -490,11 +490,11 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const auto draw_point = [&](u32 k, const Point& p, bool newest) {
         const Note& v = state.voices[k];
         const i32 pop = reduced ? unit : unit + (717 * pop_decay(v.age) >> 10);
-        dot(frame, budget, node::point + k, p, ((newest ? 2662 : 1843) * pop >> 10 << 10) / point_r, bright_of(k), fill_and_stroke, unit, 48);
-        if (newest) dot(frame, budget, node::ring, p, (4710 * pop >> 10 << 10) / ring_r, bright_of(k) * 614 >> 10, stroke, unit, 48);
+        dot(frame, budget, node::point + k, p, ((newest ? 2662 : 1843) * pop >> 10 << 10) / point_r, bright_of(k), opxy::draw::Paint::fill_and_stroke, unit, 48);
+        if (newest) dot(frame, budget, node::ring, p, (4710 * pop >> 10 << 10) / ring_r, bright_of(k) * 614 >> 10, opxy::draw::Paint::stroke, unit, 48);
         if (!reduced && v.age < 205) {   // a ping, 0.2 s
             const i32 q = v.age * 5;      // Q10
-            dot(frame, budget, node::ping + k, p, ((3 * unit + 11 * q) << 10) / ping_r, 12 * (unit - q) * v.level >> 10, stroke, 2 * unit, 200);
+            dot(frame, budget, node::ping + k, p, ((3 * unit + 11 * q) << 10) / ping_r, 12 * (unit - q) * v.level >> 10, opxy::draw::Paint::stroke, 2 * unit, 200);
         } else {
             conceal(frame, budget, node::ping + k);
         }
@@ -514,7 +514,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         if (lit <= 20) { conceal(frame, budget, node::spoke + i); continue; }
         if (!fresh && (i & 1u) != (turn & 1u)) continue;
         const Point p = {middle.x + (here.x - middle.x) * static_cast<i32>(i + 1) / 7, middle.y + (here.y - middle.y) * static_cast<i32>(i + 1) / 7};
-        dot(frame, budget, node::spoke + i, p, unit, 2 * unit + 3 * lit, fill_and_stroke, unit);
+        dot(frame, budget, node::spoke + i, p, unit, 2 * unit + 3 * lit, opxy::draw::Paint::fill_and_stroke, unit);
     }
 
     // The corner waves: each brightens and swells with its share, by whole
@@ -535,9 +535,9 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const u32 n = node::glyph + (b >> 3) * 32 + (b & 7u) * 4 + k;
             if ((n != now || grown <= 40) && (n != was || shrunk <= 40)) conceal(frame, budget, n);
         }
-        if (grown > 40) ask(frame, budget, now, spot_x[k] * unit, spot_y[k] * unit, grown, static_cast<u32>(shade_of(grey)), fill_and_stroke);
-        if (shrunk > 40) ask(frame, budget, was, spot_x[k] * unit, spot_y[k] * unit, shrunk, static_cast<u32>(shade_of(grey)), fill_and_stroke);
-        ask(frame, budget, node::tick + k, 0, 0, unit, static_cast<u32>(shade_of(4 * unit + (w[k] * 6 >> 4))), fill_and_stroke);
+        if (grown > 40) ask(frame, budget, now, spot_x[k] * unit, spot_y[k] * unit, grown, static_cast<u32>(shade_of(grey)), opxy::draw::Paint::fill_and_stroke);
+        if (shrunk > 40) ask(frame, budget, was, spot_x[k] * unit, spot_y[k] * unit, shrunk, static_cast<u32>(shade_of(grey)), opxy::draw::Paint::fill_and_stroke);
+        ask(frame, budget, node::tick + k, 0, 0, unit, static_cast<u32>(shade_of(4 * unit + (w[k] * 6 >> 4))), opxy::draw::Paint::fill_and_stroke);
     }
 
     // Each corner's share, as a row of eight pips, a row a frame. They light in
@@ -547,7 +547,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 n = (w[k] * 8 + 8192) >> 14;
         const u32 on = static_cast<u32>(8 + 5 * (lit >> 9) / 2);
         for (u32 j = 0; j < 8; ++j)
-            ask(frame, budget, node::pip + k * 8 + j, 0, 0, unit, static_cast<u32>(j) < static_cast<u32>(n) ? on : 3u, fill_and_stroke);
+            ask(frame, budget, node::pip + k * 8 + j, 0, 0, unit, static_cast<u32>(j) < static_cast<u32>(n) ? on : 3u, opxy::draw::Paint::fill_and_stroke);
     }
 
     // The orbit. While a control moves it, parts go by the whole pixel and a
@@ -555,19 +555,19 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const bool moving = state.eased[X] != q15(slots[X]) || state.eased[Y] != q15(slots[Y]) ||
                         state.eased[ORBIT] != q15(slots[ORBIT]) || state.eased[PATH] != q15(slots[PATH]);
     const i32 slack = moving ? unit : 0;
-    dot(frame, budget, node::cross, middle, unit, 10 * unit, fill_and_stroke, slack);
+    dot(frame, budget, node::cross, middle, unit, 10 * unit, opxy::draw::Paint::fill_and_stroke, slack);
     // At rest, a hollow ring where the next note will start.
-    if (lit < 1003) dot(frame, budget, node::home, home, unit, 10 * (unit - lit), stroke, slack);
+    if (lit < 1003) dot(frame, budget, node::home, home, unit, 10 * (unit - lit), opxy::draw::Paint::stroke, slack);
     else conceal(frame, budget, node::home);
     const i32 steps = clamp(path * 3 - 2 * 32768, 0, 32768);   // Q15
     for (u32 k = 0; k < 4; ++k) {
         if (steps > 1638) dot(frame, budget, node::station + k, point_at(centre, k << 30, radius, path, true), unit,
-                              3 * unit + (steps * 5 >> 5), stroke, slack);
+                              3 * unit + (steps * 5 >> 5), opxy::draw::Paint::stroke, slack);
         else conceal(frame, budget, node::station + k);
     }
     for (u32 i = 0; i < node::dots; ++i) {
         if (!fresh && (i & 3u) != (turn & 3u)) continue;
-        dot(frame, budget, node::dot + i, point_at(centre, static_cast<u32>(i) * 89478485u, radius, path, false), unit, 7 * unit, fill_and_stroke, slack);
+        dot(frame, budget, node::dot + i, point_at(centre, static_cast<u32>(i) * 89478485u, radius, path, false), unit, 7 * unit, opxy::draw::Paint::fill_and_stroke, slack);
     }
 
     // The newest note's trail, then the older notes: a few points a frame in

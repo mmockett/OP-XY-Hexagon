@@ -1,7 +1,7 @@
 #pragma once
 // Orbit's wave ROM, written by tools/make_tables.py: run it after changing a
 // wave there, and commit both.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace orbit {
 const opxy::u32 banks = 8, rom_points = 128, rom_levels = 5, face_points = 64;

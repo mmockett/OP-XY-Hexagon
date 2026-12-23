@@ -63,9 +63,9 @@ Result play(const double* c, int notes, int hold, const char* name) {
     prepare(input, c);
     std::memset(&frame, 0, sizeof frame);
     bloom::display_reset(state);
-    bloom::display(state, input, frame);
+    bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     if (!valid(frame)) { std::printf("FAIL %s, first frame: not valid\n", name); ++failures; }
-    for (int t = 0; t < 12; ++t) bloom::display(state, input, frame);
+    for (int t = 0; t < 12; ++t) bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     input.note_serial += notes;
     input.held_notes = notes;
     Result r = {0, 0, 0, 0};
@@ -73,7 +73,7 @@ Result play(const double* c, int notes, int hold, const char* name) {
     for (int t = 0; t < hold + 90; ++t) {
         if (t == hold) { input.note_off_serial += notes; input.held_notes = 0; }
         last = frame;
-        bloom::display(state, input, frame);
+        bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!valid(frame)) { std::printf("FAIL %s, frame %d: not valid\n", name, t); ++failures; return r; }
         if (!fills_ok(name, t)) return r;
         const int changed = changed_nodes();
@@ -84,7 +84,7 @@ Result play(const double* c, int notes, int hold, const char* name) {
     r.mean = static_cast<double>(sum) / hold;
     for (int t = 0; t < 60; ++t) {
         last = frame;
-        bloom::display(state, input, frame);
+        bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         r.rest += changed_nodes();
     }
     if (r.mean > mean_budget) { std::printf("FAIL %s: %.1f nodes a frame\n", name, r.mean); ++failures; }
@@ -188,13 +188,13 @@ int main() {
         prepare(input, heaviest[0]);
         std::memset(&frame, 0, sizeof frame);
         bloom::display_reset(state);
-        for (int t = 0; t < 12; ++t) bloom::display(state, input, frame);
+        for (int t = 0; t < 12; ++t) bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         long sum = 0;
         int most = 0;
         for (int t = 0; t < 240; ++t) {
             if (t % 15 == 0) { input.note_serial++; input.held_notes = 1; }
             last = frame;
-            bloom::display(state, input, frame);
+            bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             const int changed = changed_nodes();
             sum += changed;
             if (changed > most) most = changed;
@@ -209,14 +209,14 @@ int main() {
             input.slots[k] = q31(0);
             std::memset(&frame, 0, sizeof frame);
             bloom::display_reset(state);
-            for (int t = 0; t < 30; ++t) bloom::display(state, input, frame);
-            if (held) { input.note_serial++; input.held_notes = 1; for (int t = 0; t < 30; ++t) bloom::display(state, input, frame); }
+            for (int t = 0; t < 30; ++t) bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
+            if (held) { input.note_serial++; input.held_notes = 1; for (int t = 0; t < 30; ++t) bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame); }
             long sum = 0;
             int most = 0;
             for (int t = 0; t < 90; ++t) {
                 input.slots[k] = q31(t / 89.0);
                 last = frame;
-                bloom::display(state, input, frame);
+                bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
                 if (!valid(frame)) { std::printf("FAIL turning %s: not valid\n", names[k]); ++failures; break; }
                 const int changed = changed_nodes();
                 sum += changed;
@@ -239,7 +239,7 @@ int main() {
         double most = 0;
         for (int v = 0; v < 128; v += 8) {
             input.slots[k] = q31(v / 127.0);
-            for (int t = 0; t < 40; ++t) bloom::display(state, input, frame);
+            for (int t = 0; t < 40; ++t) bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (v) {
                 if (travel(frame, previous) > 0) ++moved;
                 const double d = travel(frame, first);
@@ -266,13 +266,13 @@ int main() {
             prepare(input, c);
             std::memset(&frame, 0, sizeof frame);
             bloom::display_reset(state);
-            for (int t = 0; t < 12; ++t) bloom::display(state, input, frame);
+            for (int t = 0; t < 12; ++t) bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             input.note_serial++;
             input.held_notes = 1;
-            for (int t = 0; t < 30; ++t) bloom::display(state, input, frame);
+            for (int t = 0; t < 30; ++t) bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             for (int t = 0; t < 300; ++t) {
                 last = frame;
-                bloom::display(state, input, frame);
+                bloom::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
                 for (unsigned k = 0; k < bloom::partial_count; ++k) {
                     const unsigned n = bloom::partial_first + bloom::partial_nodes * k;
                     moves[i] += std::abs(frame.nodes[n].y - last.nodes[n].y) / unit;

@@ -195,7 +195,7 @@ inline void draw_strand(Frame& frame, u32 p, u32 family, u32 which, const i32* d
 }
 
 inline void place_strand(Frame& frame, u32 p, u32 family, u32 which, u32 ink) {
-    place(frame, p, strand_anchor[family][which][0] * unit, strand_anchor[family][which][1] * unit, 2 * unit, ink, stroke);
+    place(frame, p, strand_anchor[family][which][0] * unit, strand_anchor[family][which][1] * unit, 2 * unit, ink, opxy::draw::Paint::stroke);
 }
 
 // How far Spread's copies sit out from the wave, per body (Q10 of 1 to 4 px).
@@ -223,32 +223,32 @@ inline void display_reset(DisplayState& state) {
     state.tick = 0;
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
     // Captions in the units the sound uses (modes.h): body family, ring time
     // (as the body scales it), vowel and cents; amounts elsewhere.
     const char* const titles[8] = {"Breath", "Body", "Bright", "Ring", "Air", "Vowel", "Spread", "Sympathy"};
     char values[8][header_capacity];
-    for (u32 i = 0; i < 8; ++i) header_amount(values[i], header_capacity, input.slots[i]);
-    body_caption(values[1], header_capacity, control(input.slots[1]));
-    ring_caption(values[3], header_capacity, control(input.slots[3]), control(input.slots[1]));
-    vowel_caption(values[5], header_capacity, control(input.slots[5]));
-    spread_caption(values[6], header_capacity, control(input.slots[6]));
+    for (u32 i = 0; i < 8; ++i) header_amount(values[i], header_capacity, input.slots()[i]);
+    body_caption(values[1], header_capacity, control(input.slots()[1]));
+    ring_caption(values[3], header_capacity, control(input.slots()[3]), control(input.slots()[1]));
+    vowel_caption(values[5], header_capacity, control(input.slots()[5]));
+    spread_caption(values[6], header_capacity, control(input.slots()[6]));
     const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 5, 6, 7}};
     page_header(state.header, input, frame, titles, values, header_first, slots);
 
     // A track change or reset shows the end state at once, as reduced motion always does.
-    const bool fresh = !state.started || !state.notes.initialized || state.notes.track != input.track;
-    const bool jump = fresh || input.reduced_motion;
+    const bool fresh = !state.started || !state.notes.initialized || state.notes.track != input.track().firmwareIndex();
+    const bool jump = fresh || input.reducedMotion();
     const NoteEvents events = state.notes.update(input);
-    const i32 dt = clamp(input.elapsed, 0, 102);
+    const i32 dt = clamp(input.elapsed(), 0, 102);
 
     // The controls as the screen shows them: each eases to a turn in about
     // 0.15 s (a 0.045 s time constant).
     const i32 ease = 65536 - decay(dt, 2949);
     for (u32 c = 0; c < 8; ++c) {
-        const i32 target = control(input.slots[c]);
+        const i32 target = control(input.slots()[c]);
         i32& v = state.shown[c];
         if (jump) v = target;
         else v += (target - v) * (ease >> 1) >> 15;
@@ -271,10 +271,10 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // as the envelope sounds, and no mode rings louder than the envelope lets it
     // (amp.h). They bloom at their own pace under the attack, settle to the
     // sustain's level and fade over the release, going still with the sound.
-    const u32 held = input.held_notes <= 128 ? input.held_notes : 0;
-    const bool known = envelope_known(input.amp);
-    const bool struck = !fresh && (input.note_serial != state.serial || events.hold_started);
-    const i32 level = known ? amp::follow(state.amp, input.amp, held != 0, struck, dt, jump) : 0;
+    const u32 held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128 ? input.heldNotes().valueOr(opxy::draw::notes_unavailable) : 0;
+    const bool known = envelope_known(input.ampEnvelope().valueOr({-1, -1, -1, -1}));
+    const bool struck = !fresh && (input.noteSerial() != state.serial || events.hold_started);
+    const i32 level = known ? amp::follow(state.amp, input.ampEnvelope().valueOr({-1, -1, -1, -1}), held != 0, struck, dt, jump) : 0;
     if (!known || !amp::sounding(state.amp)) state.chord = 0;
     else if (held) state.chord = held;
     const bool driven = known ? amp::sounding(state.amp) : held != 0;
@@ -293,7 +293,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             if (!driven && e < lit_floor) e = 0;
         }
         // A note started and released between frames still rings.
-        const u32 starts = input.note_serial - state.serial;
+        const u32 starts = input.noteSerial() - state.serial;
         if (starts && !held && !state.held)
             for (u32 k = 0; k < kModes; ++k) state.energy[k] = state.energy[k] > 9830 ? state.energy[k] : 9830;
         // The sympathetic partner blooms slowly while two or more notes ring together.
@@ -306,7 +306,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         for (u32 k = 0; k < kModes; ++k) state.energy[k] = state.energy[k] < level ? state.energy[k] : level;
         state.echo = state.echo < level ? state.echo : level;
     }
-    state.serial = input.note_serial;
+    state.serial = input.noteSerial();
     state.held = held;
     state.started = 1;
     i32 loud = state.echo;
@@ -325,7 +325,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     if (jump) {
         for (u32 f = 0; f < kBodies; ++f)
             for (u32 n = figure_first[f]; n < figure_first[f] + figure_count[f]; ++n) {
-                if (f == wanted) place(frame, n, 0, 0, unit, 0, keep);
+                if (f == wanted) place(frame, n, 0, 0, unit, 0, opxy::draw::Paint::keep);
                 else hide(frame, n);
             }
         state.figure = wanted;
@@ -342,7 +342,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         }
         if (wanted == state.figure)
             while (state.built < figure_count[wanted] && room) {
-                place(frame, figure_first[wanted] + state.built, 0, 0, unit, 0, keep);
+                place(frame, figure_first[wanted] + state.built, 0, 0, unit, 0, opxy::draw::Paint::keep);
                 ++state.built;
                 --room;
             }
@@ -359,7 +359,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 dx = whole(vowel_pose(&kTongue[0][0], 3, vowel)), dy = whole(vowel_pose(&kTongue[0][1], 3, vowel));
         const i32 tenths = (vowel_pose(&kTongue[0][2], 3, vowel) + 505) / 10 * 10 - 500;   // whole degrees
         if (tongue_node < built_to) {
-            place(frame, tongue_node, tongue_origin[0] + dx, tongue_origin[1] + dy, unit, 0, keep);
+            place(frame, tongue_node, tongue_origin[0] + dx, tongue_origin[1] + dy, unit, 0, opxy::draw::Paint::keep);
             turn(frame, tongue_node, rotation(tenths));
         }
         for (u32 i = 0; i < 32; ++i) {
@@ -371,13 +371,13 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         follow = lift;
         if (mouth_node < built_to)
             place(frame, mouth_node, mouth_origin[0] + whole(vowel_pose(&kLips[0][1], 2, vowel)), mouth_origin[1],
-                  vowel_pose(&kLips[0][0], 2, vowel) & ~31, 0, keep);
+                  vowel_pose(&kLips[0][0], 2, vowel) & ~31, 0, opxy::draw::Paint::keep);
     } else if (family == 1) {
         // The bow draws while the string sounds, and lifts away as Breath takes over.
         const i32 travel = ringing ? whole(10 * sin14(tau * 13107u) >> 4) : 0;   // 0.2 Hz, +-10 px (Q10)
         const u32 ink = sound.bowed > 16384 ? bow_ink : bow_faint;
-        if (bow_hair_node < built_to) place(frame, bow_hair_node, bow_x, bow_y + travel, unit, ink, fill_and_stroke);
-        if (bow_stick_node < built_to) place(frame, bow_stick_node, bow_x, bow_y + travel, unit, ink, fill_and_stroke);
+        if (bow_hair_node < built_to) place(frame, bow_hair_node, bow_x, bow_y + travel, unit, ink, opxy::draw::Paint::fill_and_stroke);
+        if (bow_stick_node < built_to) place(frame, bow_stick_node, bow_x, bow_y + travel, unit, ink, opxy::draw::Paint::fill_and_stroke);
     } else if (family == 2) {
         // Each pipe's wind sheet sways across its mouth as the pipe speaks.
         for (u32 j = 0; j < 2; ++j) {
@@ -387,7 +387,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const i32 sway = (e >> 5) * sin14(tau * (j ? 340787u : 262144u)) >> 14;   // 4 and 5.2 Hz, up to 10 degrees
             const i32 flutter = (e >> 6) * (32767 - sound.bowed) >> 15;
             const i32 tenths = ((sway * 100 >> 10) + ((flutter * noise(j + 7, tau * 3) >> 14) * 100 >> 10) + 1012) / 25 * 25 - 1000;
-            place(frame, jet, jet_origin[j][0], jet_origin[j][1], unit, 0, keep);
+            place(frame, jet, jet_origin[j][0], jet_origin[j][1], unit, 0, opxy::draw::Paint::keep);
             turn(frame, jet, rotation(tenths));
         }
     }
@@ -489,8 +489,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             // It lights above 0.2 and dims below 0.15, so it doesn't chatter on the line.
             const u32 node = resonator_first + k;
             const bool lit = rings > (frame.nodes[node].shade == resonator_lit ? 4915 : 6554);
-            place(frame, node, slot_x[k], neck_y, scale, lit ? resonator_lit : resonator_rest, fill_and_stroke);
-            place(frame, shine_first + k, slot_x[k], neck_y, scale, 0, keep);
+            place(frame, node, slot_x[k], neck_y, scale, lit ? resonator_lit : resonator_rest, opxy::draw::Paint::fill_and_stroke);
+            place(frame, shine_first + k, slot_x[k], neck_y, scale, 0, opxy::draw::Paint::keep);
         }
         if (!(jump || k % kFlameTurns == tick % kFlameTurns)) continue;
         i32 height = 102 + (922 * rings >> 15);   // Q10: a pilot flame at rest
@@ -502,8 +502,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         // In steps of about a pixel, starting from the pilot's exact height.
         height = 102 + (clamp(height, 60, 1100) + 1908) / 20 * 20 - 2000;
         const u32 ink = flame_ink + static_cast<u32>(clamp((height - 102) * 4 / 922, 0, 3));
-        place(frame, flame_first + k, slot_x[k], burner_y, height, ink, fill_and_stroke);
-        if (height > 260) place(frame, core_first + k, slot_x[k], burner_y, height, 0, keep);
+        place(frame, flame_first + k, slot_x[k], burner_y, height, ink, opxy::draw::Paint::fill_and_stroke);
+        if (height > 260) place(frame, core_first + k, slot_x[k], burner_y, height, 0, opxy::draw::Paint::keep);
         else hide(frame, core_first + k);
     }
 
@@ -526,7 +526,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 sway = 2 * sin14(tau * 32768u + m * 0x3b000000u) >> 4;                           // Q10 px, 0.5 Hz
         const i32 x = sx + vx * along - uy * across + (sway * -uy >> 10);
         const i32 y = sy + vy * along + ux * across + (sway * ux >> 10);
-        place(frame, node, x, y, unit, age < 560 ? mote_ink : mote_fading, fill_and_stroke);
+        place(frame, node, x, y, unit, age < 560 ? mote_ink : mote_fading, opxy::draw::Paint::fill_and_stroke);
     }
     const u32 streaks = ringing ? static_cast<u32>((air * static_cast<i32>(air_count) + 16384) >> 15) : 0;
     for (u32 m = 0; m < air_count; ++m) {
@@ -539,7 +539,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 across = (static_cast<i32>(hash(m + 29)) - 32768) * (6 + 22 * age / 1024) >> 15;
         const i32 x = sx + (vx * 3 >> 1) * along - uy * across;
         const i32 y = sy + (vy * 3 >> 1) * along + ux * across;
-        place(frame, node, x, y, unit, air_ink, fill_and_stroke);
+        place(frame, node, x, y, unit, air_ink, opxy::draw::Paint::fill_and_stroke);
         const Turn way = {ux, uy};
         turn(frame, node, way);
     }

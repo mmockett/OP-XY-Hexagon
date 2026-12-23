@@ -70,8 +70,8 @@ Result play(const double* c, int notes, Strike strike, const char* name, int hol
     std::memset(&state, 0, sizeof state);
     std::memset(&frame, 0, sizeof frame);
     orbit::display_reset(state);
-    orbit::display(state, input, frame);
-    for (int t = 0; t < 30; ++t) orbit::display(state, input, frame);
+    orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
+    for (int t = 0; t < 30; ++t) orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     Result r = {0, 0};
     long sum = 0;
     int held = 0;
@@ -82,7 +82,7 @@ Result play(const double* c, int notes, Strike strike, const char* name, int hol
         if (t == hold) { input.note_off_serial += held; held = 0; }
         input.held_notes = static_cast<opxy::u32>(held);
         last = frame;
-        orbit::display(state, input, frame);
+        orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!valid(frame)) { std::printf("FAIL %s, frame %d: not valid\n", name, t); ++failures; return r; }
         for (unsigned p = 0; p < orbit::Frame::path_count; ++p) {
             if (frame.paths[p].key == last.paths[p].key) continue;
@@ -99,7 +99,7 @@ Result play(const double* c, int notes, Strike strike, const char* name, int hol
     // At rest: it has all landed, and nothing changes.
     for (int t = 0; t < 60; ++t) {
         last = frame;
-        orbit::display(state, input, frame);
+        orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (t >= 30 && std::memcmp(&frame, &last, sizeof frame)) { std::printf("FAIL %s: changes at rest\n", name); ++failures; break; }
     }
     return r;
@@ -158,14 +158,14 @@ int main() {
         std::memset(&state, 0, sizeof state);
         std::memset(&frame, 0, sizeof frame);
         orbit::display_reset(state);
-        for (int t = 0; t < 30; ++t) orbit::display(state, input, frame);
+        for (int t = 0; t < 30; ++t) orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         ++input.note_serial;
         input.held_notes = 1;
-        for (int t = 0; t < 300; ++t) orbit::display(state, input, frame);
+        for (int t = 0; t < 300; ++t) orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         int moved = 0;
         for (int t = 0; t < 60; ++t) {
             last = frame;
-            orbit::display(state, input, frame);
+            orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             moved += changes(frame, last);
         }
         std::printf("churn: five seconds into a held note at the defaults, %d nodes change in a second\n", moved);
@@ -183,10 +183,10 @@ int main() {
             std::memset(&state, 0, sizeof state);
             std::memset(&frame, 0, sizeof frame);
             orbit::display_reset(state);
-            for (int t = 0; t < 10; ++t) orbit::display(state, input, frame);
+            for (int t = 0; t < 10; ++t) orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             ++input.note_serial;
             input.held_notes = 1;
-            for (int t = 0; t < 30; ++t) orbit::display(state, input, frame);
+            for (int t = 0; t < 30; ++t) orbit::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (v) {
                 bool any = false;
                 for (unsigned i = 0; i < orbit::Frame::node_count; ++i) {

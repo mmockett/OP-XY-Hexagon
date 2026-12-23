@@ -2,7 +2,7 @@
 // Written by tools/make_panel.py, with the artwork: the left wing's margin
 // and what display.cpp draws from it. Q10 pixels from the moth's centre
 // (240, 124); the right wing mirrors x.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace moth {
 const opxy::u32 kMargin = 62;

@@ -4,7 +4,7 @@
 // numbers here, so the screen can draw the folded wave and each voice's
 // photocell without any audio state. Nothing in this header changes at run
 // time, and it uses integers only.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 #include "sine.h"
 
 namespace moth {

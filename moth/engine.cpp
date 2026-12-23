@@ -1,6 +1,6 @@
 #include "core.h"
 #include "laws.h"
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 
 // Moth: a west-coast complex oscillator. A sine carrier, phase-modulated by a
 // modulator sine (fm sets the index, ratio the modulator's frequency), runs

@@ -1,12 +1,11 @@
 #pragma once
-#include <opxy/page_header.hpp>
+#include <opxy/ui/ParameterHeader.hpp>
+#include <opxy_generated/wane/parameters.hpp>
 #include "tape.h"
 
 namespace wane {
 #include "amp.h"   // inside the namespace: each machine's own copy of the suite's envelope follower
 
-// Matches resources.display in definition.json: paths, points, nodes, texts, palette.
-using Frame = opxy::draw::Frame<4, 64, 172, 16, 16>;
 
 // Nodes, as tools/make_panel.py writes them into panel.svg.fragment.
 namespace node {

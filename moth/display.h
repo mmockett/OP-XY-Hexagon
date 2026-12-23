@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/page_header.hpp>
+#include <opxy/ui/PageHeader.hpp>
 
 namespace moth {
 #include "amp.h"   // inside the namespace: each machine's own copy of the suite's envelope follower

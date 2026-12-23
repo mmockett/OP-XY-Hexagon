@@ -44,7 +44,22 @@ const Envelope longest = {0x40000000, 0, 0x7fffffff, 0x40000000};
 Envelope with(i32 attack, i32 release) { const Envelope e = {attack, 0, 0x7fffffff, release}; return e; }
 
 u32 mix(u32 h, u32 v) { return (h ^ v) * 16777619u; }
-u32 sum(u32 h, const Frame& f) {
+// This session stays on page one. Check both SDK 2 amounts on each frame.
+// Use the old amount text only in a copy for the original checksum.
+u32 sum(u32 h, Frame f, const Input& input) {
+    for (unsigned row = 0; row < 2; ++row) {
+        const u32 word = static_cast<u32>(input.slots[row * 4 + 3]);
+        const u32 bucket = ((word >> 8) * 100u) >> 23;
+        const char expected[] = {static_cast<char>('0' + bucket / 10), static_cast<char>('0' + bucket % 10), 0};
+        char* text = f.texts[row * 8 + 7].chars;
+        if (std::strcmp(text, expected) || (!row && std::strcmp(f.header[3], expected))) {
+            std::printf("FAIL wrong amount on row %u. Expected %s.\n", row + 1, expected);
+            ++failures;
+        }
+        const u32 rounded = ((word >> 10) * 100u + (1u << 20)) >> 21;
+        std::snprintf(text, text_capacity, "%u", rounded);
+        if (!row) std::snprintf(f.header[3], header_capacity, "%u", rounded);
+    }
     for (u32 i = 0; i < Frame::node_count; ++i) {
         const Node& n = f.nodes[i];
         h = mix(mix(mix(mix(mix(mix(mix(h, static_cast<u32>(n.x)), static_cast<u32>(n.y)), static_cast<u32>(n.scale)),
@@ -77,8 +92,8 @@ void begin(Input& input, const double* c, const Envelope& amp) {
     prepare(input, c, amp);
     std::memset(&frame, 0, sizeof frame);
     wane::display_reset(state);
-    wane::display(state, input, frame);
-    for (int t = 0; t < 30; ++t) wane::display(state, input, frame);
+    wane::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
+    for (int t = 0; t < 30; ++t) wane::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
 }
 bool same(const Node& a, const Node& b) {
     return a.x == b.x && a.y == b.y && a.scale == b.scale && a.cos == b.cos && a.sin == b.sin &&
@@ -87,7 +102,7 @@ bool same(const Node& a, const Node& b) {
 // One frame: how many nodes it changed.
 int step(const Input& input) {
     last = frame;
-    wane::display(state, input, frame);
+    wane::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     if (!valid(frame)) { std::printf("FAIL a frame is not valid\n"); ++failures; }
     int changed = 0;
     for (u32 i = 0; i < Frame::node_count; ++i)
@@ -101,13 +116,13 @@ void release(Input& input, u32 notes) { input.note_off_serial += notes; input.he
 u32 session() {
     Input input;
     begin(input, defaults, unknown);
-    u32 h = sum(2166136261u, frame);
+    u32 h = sum(2166136261u, frame, input);
     int t = 0;
     const auto run = [&](int frames) {
         for (int i = 0; i < frames; ++i, ++t) {
             input.elapsed = t % 37 == 0 ? 33 : t % 101 == 0 ? 0 : t % 211 == 0 ? 400 : 17;
-            wane::display(state, input, frame);
-            h = sum(h, frame);
+            wane::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
+            h = sum(h, frame, input);
         }
     };
     run(20);

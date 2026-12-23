@@ -60,8 +60,8 @@ void begin(Input& input, const double* c) {
     prepare(input, c);
     std::memset(&frame, 0, sizeof frame);
     bend::display_reset(state);
-    bend::display(state, input, frame);
-    for (int t = 0; t < 30; ++t) bend::display(state, input, frame);
+    bend::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
+    for (int t = 0; t < 30; ++t) bend::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
 }
 const char* outline_fault(const bend::Frame::path_type& path) {
     const i32 apart = unit / 8;
@@ -83,7 +83,7 @@ const char* outline_fault(const bend::Frame::path_type& path) {
 // One frame: how many nodes it changed; -1 and a failure if it is not fit to draw.
 int step(const Input& input, const char* name, int t) {
     last = frame;
-    bend::display(state, input, frame);
+    bend::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     if (!valid(frame)) { std::printf("FAIL %s, frame %d: not valid\n", name, t); ++failures; return -1; }
     int changed = 0;
     for (u32 i = 0; i < bend::Frame::node_count; ++i) {
@@ -115,11 +115,11 @@ Result play(const double* c, u32 notes, int hold, bool stagger, const char* name
     }
     for (int t = 0; t < 16; ++t) {
         for (u32 k = 0; k < bend::Frame::text_count; ++k) ((k & 7) < 4 ? titles : values).insert(frame.texts[k].chars);
-        bend::display(state, input, frame);
+        bend::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     }
     for (int t = 0; t < 60; ++t) {
         last = frame;
-        bend::display(state, input, frame);
+        bend::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         for (u32 i = 0; i < bend::Frame::node_count; ++i) if (!same(frame.nodes[i], last.nodes[i])) ++r.rest;
     }
     r.mean = sum / hold;
@@ -224,7 +224,7 @@ int main() {
         int moved = 0;
         for (int v = 0; v < 128; v += 8) {
             input.slots[k] = q31(v / 127.0);
-            for (int t = 0; t < 8; ++t) bend::display(state, input, frame);
+            for (int t = 0; t < 8; ++t) bend::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (v) {
                 bool any = false;
                 for (u32 i = bend::node::dot; i < bend::Frame::node_count; ++i) any = any || !same(frame.nodes[i], last.nodes[i]);

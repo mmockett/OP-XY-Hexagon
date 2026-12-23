@@ -150,7 +150,7 @@ inline void hills(Frame& frame, const Controls& c, const Wander& w) {
     formants(w.vowel, formant[0], formant[1]);
     const i32 sunk = static_cast<i32>(((32768u - c.vowel_depth) * static_cast<u32>(hill_high * unit)) >> 15);
     for (u32 h = 0; h < hill_count; ++h)
-        place(frame, hill_first + h, whole(axis_x(formant[h] - display_note)), whole(base * unit + sunk), unit, hill_shade, fill_and_stroke);
+        place(frame, hill_first + h, whole(axis_x(formant[h] - display_note)), whole(base * unit + sunk), unit, hill_shade, opxy::draw::Paint::fill_and_stroke);
 }
 
 // Where a partial's nodes should be. x off the screen hides it; halo or far 0
@@ -196,19 +196,19 @@ inline void plant_draw(Frame& frame, u32 k, const Plant& p) {
         for (u32 i = 0; i < partial_nodes; ++i) hide(frame, stem + i);
         return;
     }
-    place(frame, stem, p.x, p.y, unit, stem_shade, fill_and_stroke);
-    if (p.halo) place(frame, stem + 1, p.x, p.y, halo_scale(p.halo), halo_shade, fill_and_stroke);
+    place(frame, stem, p.x, p.y, unit, stem_shade, opxy::draw::Paint::fill_and_stroke);
+    if (p.halo) place(frame, stem + 1, p.x, p.y, halo_scale(p.halo), halo_shade, opxy::draw::Paint::fill_and_stroke);
     else hide(frame, stem + 1);
-    place(frame, stem + 2, p.left, p.y, blossom_scale(p.near), stem_shade, fill_and_stroke);
-    if (p.far) place(frame, stem + 3, p.right, p.y, blossom_scale(p.far), stem_shade, fill_and_stroke);
+    place(frame, stem + 2, p.left, p.y, blossom_scale(p.near), stem_shade, opxy::draw::Paint::fill_and_stroke);
+    if (p.far) place(frame, stem + 3, p.right, p.y, blossom_scale(p.far), stem_shade, opxy::draw::Paint::fill_and_stroke);
     else hide(frame, stem + 3);
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     const char* const titles[8] = {"Tilt", "Shape", "Stretch", "Vowel", "Breath", "Blur", "Haze", "Time"};
     char values[8][header_capacity];
-    for (opxy::u32 i = 0; i < 8; ++i) caption(values[i], i, input.slots[i]);
+    for (opxy::u32 i = 0; i < 8; ++i) caption(values[i], i, input.slots()[i]);
     const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 5, 6, 7}};
     page_header(state.header, input, frame, titles, values, header_first, slots);
 
@@ -217,29 +217,29 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // envelope known they open as the sound does: over the attack, to the
     // sustain's level while notes are held, closing over the release (amp.h).
     const NoteEvents events = state.notes.update(input);
-    const bool held = input.held_notes > 0 && input.held_notes <= 128;
-    const bool snap = !state.initialized || state.track != input.track || input.reduced_motion;
-    const i32 elapsed = clamp(input.elapsed, 0, 102);
-    const bool struck = !snap && (input.note_serial != state.serial || events.hold_started);
-    const i32 opened = envelope_known(input.amp) ? amp::follow(state.amp, input.amp, held, struck, elapsed, snap) << 1
+    const bool held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) > 0 && input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128;
+    const bool snap = !state.initialized || state.track != input.track().firmwareIndex() || input.reducedMotion();
+    const i32 elapsed = clamp(input.elapsed(), 0, 102);
+    const bool struck = !snap && (input.noteSerial() != state.serial || events.hold_started);
+    const i32 opened = envelope_known(input.ampEnvelope().valueOr({-1, -1, -1, -1})) ? amp::follow(state.amp, input.ampEnvelope().valueOr({-1, -1, -1, -1}), held, struck, elapsed, snap) << 1
                                                  : held ? 65536 : 0;
     if (snap) {
         state.open = opened;
         state.pop = 0;
     } else {
-        if (held && input.note_serial != state.serial) state.pop = 65536;
+        if (held && input.noteSerial() != state.serial) state.pop = 65536;
         state.open = ease(state.open, opened, elapsed);
         state.pop = ease(state.pop, 0, elapsed);
     }
     state.initialized = 1;
-    state.track = input.track;
-    state.serial = input.note_serial;
+    state.track = input.track().firmwareIndex();
+    state.serial = input.noteSerial();
     ++state.tick;
 
     // The drift moves only while the blossoms are open, slowing as they close.
-    const Controls c = decode(input.slots);
-    const bool frozen = bloom::held(input.slots[7]);   // time at hold: the scene stands still
-    if (!input.reduced_motion && state.open) {
+    const Controls c = decode(input.slots().data());
+    const bool frozen = bloom::held(input.slots()[7]);   // time at hold: the scene stands still
+    if (!input.reducedMotion() && state.open) {
         const u32 moving = static_cast<u32>(elapsed * state.open) >> 10;   // Q16 seconds
         // c.step a block, 689 blocks a second.
         const u32 units = ((c.step * 689u) >> 8) * (moving >> 4) >> 4;
@@ -258,12 +258,12 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // The sun: tilt raises it as the sound brightens, from 18 px into the
     // ground to 40 px over it; the weather's lean, up to 4.5 dB an octave with
     // full breath, lifts and lowers it. It moves in whole pixels, in its turn.
-    const u32 tilt = unit16(input.slots[0]), breath = unit16(input.slots[4]);
+    const u32 tilt = unit16(input.slots()[0]), breath = unit16(input.slots()[4]);
     if (snap || state.tick % sun_turns == 0) {
         const i32 lean = ((static_cast<i32>(breath >> 1) * (gust >> 1)) >> 19) * 18;   // Q10 px
         i32 sun_y = (base + 18) * unit - static_cast<i32>(tilt * 58u >> 6) - lean;
         if (sun_y < 130 * unit) sun_y = 130 * unit;   // its top stays 30 px under the header
-        place(frame, sun_node, sun_x * unit, whole(sun_y), unit, sun_shade, fill_and_stroke);
+        place(frame, sun_node, sun_x * unit, whole(sun_y), unit, sun_shade, opxy::draw::Paint::fill_and_stroke);
     }
 
     hills(frame, c, wander(c, display_seed, state.time));
@@ -271,13 +271,13 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // The meadow, where it should be.
     const i32 open_scale = 36045 + (29491 * state.open >> 16);   // 0.55 closed .. 1 open, Q16
     const i32 pop_scale = 65536 + (9830 * state.pop >> 16);      // up to 1.15 on a note start
-    const u32 blur = blur_cents(input.slots[5]), haze = haze_cents(input.slots[6]);
+    const u32 blur = blur_cents(input.slots()[5]), haze = haze_cents(input.slots()[6]);
     // Beats and shimmer while notes are held, even at hold, which stills the
     // drift but not the pairs' beating; the breeze stops at hold.
-    const bool alive = state.open > 19661 && !input.reduced_motion, breezy = alive && !frozen;
+    const bool alive = state.open > 19661 && !input.reducedMotion(), breezy = alive && !frozen;
     // A slow breeze nods the meadow a pixel or so for as long as notes are held,
     // at a pace set by time: from 8 s a sweep to 1.2 s.
-    const u32 breeze = 11u + ((65535u - unit16(input.slots[7])) * 64u >> 16);
+    const u32 breeze = 11u + ((65535u - unit16(input.slots()[7])) * 64u >> 16);
     Plant plants[partial_count];
     for (u32 k = 0; k < partial_count; ++k) {
         Plant& p = plants[k];
@@ -369,9 +369,9 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // The grey code: a status dot for each encoder at its control's travel,
     // on the page the encoders turn.
     for (u32 i = 0; i < dot_count; ++i) {
-        const i32 travel = static_cast<i32>(unit16(input.parameters[i]) * static_cast<u32>(dot_travel) >> 6);   // Q10 px
+        const i32 travel = static_cast<i32>(unit16(input.position(i)) * static_cast<u32>(dot_travel) >> 6);   // Q10 px
         place(frame, dot_first + i, whole((dot_track + 120 * static_cast<i32>(i)) * unit + travel), dot_y * unit, unit,
-              dot_shade + i, fill_and_stroke);
+              dot_shade + i, opxy::draw::Paint::fill_and_stroke);
     }
 }
 }

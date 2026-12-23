@@ -77,8 +77,8 @@ void begin(Input& input, const double* c, const Envelope& amp) {
     prepare(input, c, amp);
     std::memset(&frame, 0, sizeof frame);
     hollow::display_reset(state);
-    hollow::display(state, input, frame);
-    for (int t = 0; t < 30; ++t) hollow::display(state, input, frame);
+    hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
+    for (int t = 0; t < 30; ++t) hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
 }
 bool same(const Node& a, const Node& b) {
     return a.x == b.x && a.y == b.y && a.scale == b.scale && a.cos == b.cos && a.sin == b.sin &&
@@ -87,7 +87,7 @@ bool same(const Node& a, const Node& b) {
 // One frame: how many nodes it changed.
 int step(const Input& input) {
     last = frame;
-    hollow::display(state, input, frame);
+    hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     if (!valid(frame)) { std::printf("FAIL a frame is not valid\n"); ++failures; }
     int changed = 0;
     for (u32 i = 0; i < Frame::node_count; ++i)
@@ -106,7 +106,7 @@ u32 session() {
     const auto run = [&](int frames) {
         for (int i = 0; i < frames; ++i, ++t) {
             input.elapsed = t % 37 == 0 ? 33 : t % 101 == 0 ? 0 : t % 211 == 0 ? 400 : 17;
-            hollow::display(state, input, frame);
+            hollow::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             h = sum(h, frame);
         }
     };

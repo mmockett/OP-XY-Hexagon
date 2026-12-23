@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdk": "1.10",
+  "sdk": "^2.0",
   "kind": "synth",
   "description": "A west-coast complex oscillator: an FM'd sine through a wavefolder into a vactrol lowpass gate that pings, holds and glows.",
   "presetDefaults": {

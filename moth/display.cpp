@@ -262,40 +262,40 @@ inline void display_reset(DisplayState& state) {
     state.started = 0;
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
     // Captions in the units the sound uses (laws.h).
     const char* const titles[8] = {"fold", "fm", "ratio", "strike", "glow", "bias", "mode", "drift"};
     char values[8][header_capacity];
-    for (u32 i = 0; i < 8; ++i) header_amount(values[i], header_capacity, input.slots[i]);
-    index_caption(values[kFm], header_capacity, control(input.slots[kFm]));
-    ratio_caption(values[kRatio], header_capacity, control(input.slots[kRatio]));
-    glow_caption(values[kGlow], header_capacity, control(input.slots[kGlow]));
-    mode_caption(values[kMode], header_capacity, control(input.slots[kMode]));
-    drift_caption(values[kDrift], header_capacity, control(input.slots[kDrift]));
+    for (u32 i = 0; i < 8; ++i) header_amount(values[i], header_capacity, input.slots()[i]);
+    index_caption(values[kFm], header_capacity, control(input.slots()[kFm]));
+    ratio_caption(values[kRatio], header_capacity, control(input.slots()[kRatio]));
+    glow_caption(values[kGlow], header_capacity, control(input.slots()[kGlow]));
+    mode_caption(values[kMode], header_capacity, control(input.slots()[kMode]));
+    drift_caption(values[kDrift], header_capacity, control(input.slots()[kDrift]));
     const opxy::u8 slots[2][4] = {{0, 1, 2, 3}, {4, 5, 6, 7}};
     page_header(state.header, input, frame, titles, values, kHeaderFirst, slots);
 
     // A reset or a track change shows the end state at once, as reduced motion always does.
-    const bool fresh = !state.started || !state.notes.initialized || state.notes.track != input.track;
-    const bool still = fresh || input.reduced_motion;
+    const bool fresh = !state.started || !state.notes.initialized || state.notes.track != input.track().firmwareIndex();
+    const bool still = fresh || input.reducedMotion();
     state.notes.update(input);
-    const u32 held = input.held_notes <= 128 ? input.held_notes : 0;
+    const u32 held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128 ? input.heldNotes().valueOr(opxy::draw::notes_unavailable) : 0;
     const u32 lit = held < 8 ? held : 8;
-    const u32 dt = static_cast<u32>(clamp(input.elapsed, 0, 102)) << 6;  // Q16 seconds
+    const u32 dt = static_cast<u32>(clamp(input.elapsed(), 0, 102)) << 6;  // Q16 seconds
     const i32 log2_dt = dt ? log2_q16(dt) - (16 << 16) : -(30 << 16);
 
     // Controls ease in over about 0.15 s; the ratio glides between its stops.
     const i32 ease = still ? 65536 : toward(log2_dt - kEaseLog2);
     for (u32 c = 0; c < 8; ++c) {
-        const i32 target = control(input.slots[c]);
+        const i32 target = control(input.slots()[c]);
         i32& e = state.eased[c];
         e += static_cast<i32>((static_cast<i32>(target - e) * (ease >> 1)) >> 15);
         if (still || (e - target < 16 && target - e < 16)) e = target;
     }
     {
-        const i32 target = static_cast<i32>(ratio_stop(control(input.slots[kRatio])) << 16);
+        const i32 target = static_cast<i32>(ratio_stop(control(input.slots()[kRatio])) << 16);
         state.stop += ((target - state.stop) >> 4) * (ease >> 4) >> 8;
         if (still || (state.stop - target < 328 && target - state.stop < 328)) state.stop = target;
     }
@@ -310,19 +310,19 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             state.lamps[k].cell = k < lit ? (32767 - strike) << 15 : 0;
         }
         for (u32 s = 0; s < kScaleCount; ++s) state.scales[s].life = 0;
-        state.seed = input.track * 0x9e3779b9u + 1;
+        state.seed = input.track().firmwareIndex() * 0x9e3779b9u + 1;
     }
     u32 struck[8];
     u32 strikes = 0;
     if (!fresh) {
         for (u32 k = 0; k < lit; ++k)
             if (!state.lamps[k].held) { state.lamps[k].held = 1; struck[strikes++] = k; }
-        const u32 starts = input.note_serial - state.serial, newly = strikes;
+        const u32 starts = input.noteSerial() - state.serial, newly = strikes;
         for (u32 m = 0; starts > newly && m < starts - newly && lit + m < 8; ++m) struck[strikes++] = lit + m;
         for (u32 s = 0; s < strikes; ++s) state.lamps[struck[s]].since = 0;
     }
     for (u32 k = lit; k < 8; ++k) state.lamps[k].held = 0;
-    state.serial = input.note_serial;
+    state.serial = input.noteSerial();
     state.started = 1;
 
     const Vactrol held_law = vactrol(strike, glow);
@@ -333,15 +333,15 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // as long as its envelope sounds; what the wings and eyespots show is the
     // cell's light through the envelope, swelling with the attack, settling to
     // the sustain and fading over the release.
-    const bool known = envelope_known(input.amp);
+    const bool known = envelope_known(input.ampEnvelope().valueOr({-1, -1, -1, -1}));
     u32 struck_voices = 0;
     for (u32 s = 0; s < strikes; ++s) struck_voices |= 1u << struck[s];
     i32 top = 0, sum = 0, led = 0;
     i32 cells[8];
     for (u32 k = 0; k < 8; ++k) {
         Lamp& lamp = state.lamps[k];
-        const i32 level = known ? amp::follow(state.amps[k], input.amp, lamp.held != 0, (struck_voices >> k) & 1u,
-                                              clamp(input.elapsed, 0, 102), still) : 0;
+        const i32 level = known ? amp::follow(state.amps[k], input.ampEnvelope().valueOr({-1, -1, -1, -1}), lamp.held != 0, (struck_voices >> k) & 1u,
+                                              clamp(input.elapsed(), 0, 102), still) : 0;
         const bool driven = known ? amp::sounding(state.amps[k]) : lamp.held != 0;
         if (still) {
             lamp.cell = driven ? held_law.sustain : 0;
@@ -367,11 +367,11 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const i32 part = state.stop & 0xffff;
     const i32 near_lo = static_cast<i32>((kRatioQ16[stop_lo] + 16384u) >> 15 << 15), near_hi = static_cast<i32>((kRatioQ16[stop_hi] + 16384u) >> 15 << 15);
     const u32 shown = static_cast<u32>(near_lo + (((near_hi - near_lo) >> 4) * (part >> 4) >> 8));
-    if (!input.reduced_motion && !fresh) {
+    if (!input.reducedMotion() && !fresh) {
         const u32 sounding = static_cast<u32>(gate * 2 < 32767 ? gate * 2 : 32767);
         const u32 run = dt * sounding >> 15;  // Q16 seconds
         state.tau += run;
-        const i32 ratio = static_cast<i32>(kRatioQ16[ratio_stop(control(input.slots[kRatio]))]);
+        const i32 ratio = static_cast<i32>(kRatioQ16[ratio_stop(control(input.slots()[kRatio]))]);
         const i32 off = ratio - static_cast<i32>((static_cast<u32>(ratio) + 16384u) >> 15 << 15);  // Q16
         state.psi += static_cast<u32>(off * 3 * static_cast<i32>(run >> 4)) << 4;
         state.breath += run * static_cast<u32>(kBreathFast - (kBreathSpan * glow >> 15));
@@ -419,7 +419,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // foot and back within 0.2 s, by up to 12 degrees in steps of two, the
     // harder the strike the further.
     i32 flick = 0;
-    if (!input.reduced_motion)
+    if (!input.reducedMotion())
         for (u32 k = 0; k < 8; ++k)
             if (state.lamps[k].since < kBeat) flick += 120 * strike / 32767 * sine_tenths(static_cast<i32>(state.lamps[k].since * 1800u / kBeat)) >> 10;
     if (flick > 120) flick = 120;  // tenths of a degree
@@ -450,13 +450,13 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         }
         outline(frame, state, side, side, reaches);
         const Point2 middle = {side ? 90 * unit : -90 * unit, 0};
-        pose(frame, side, p, middle.x, middle.y, 2 * unit, level, 9, stroke);
+        pose(frame, side, p, middle.x, middle.y, 2 * unit, level, 9, opxy::draw::Paint::stroke);
         if (glowing) {
             melt(lit_wave[side], k);
             // The light breathes: this wing's step of the breath, half a step after
             // the other's, so the two edges never redraw in one frame.
             const u32 breath = ((state.breath + (side ? 1u << (kBreathStep - 1) : 0u)) >> kBreathStep) << kBreathStep;
-            const i32 live = input.reduced_motion ? 0 : drawn;
+            const i32 live = input.reducedMotion() ? 0 : drawn;
             const i32 swell = kSwell * sine15(kSine15, breath) >> 15;
             // Melted, a dip's light could pass the edge: it stays a few pixels inside.
             for (u32 i = 0; i < kMargin; ++i) {
@@ -467,13 +467,13 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
                 reaches[i] = r < edge ? r : edge;
             }
             outline(frame, state, 2 + side, side, reaches);
-            pose(frame, 2 + side, p, middle.x, middle.y, 2 * unit, level, lit_grey, stroke);
+            pose(frame, 2 + side, p, middle.x, middle.y, 2 * unit, level, lit_grey, opxy::draw::Paint::stroke);
         } else {
             // Hidden, but every outline keeps a shape and a key.
             if (fresh || !frame.paths[2 + side].key) outline(frame, state, 2 + side, side, reaches);
             hide(frame, 2 + side);
         }
-        for (u32 v = 0; v < kVeins; ++v) pose(frame, kVeinFirst + kVeins * side + v, p, 0, 0, unit, level, 6, keep);
+        for (u32 v = 0; v < kVeins; ++v) pose(frame, kVeinFirst + kVeins * side + v, p, 0, 0, unit, level, 6, opxy::draw::Paint::keep);
 
         // Eyespots, one a voice (odd voices left, even right), each lit by its own vactrol.
         const Pose e = posed(state.posed[kEyeGroup[side]]);
@@ -482,14 +482,14 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const bool on = g > 0;
             const u32 node = kEyeFirst + 2 * (2 * j + side);
             const i32 x = side ? -kEyeX[j] : kEyeX[j];
-            pose(frame, node, e, x, kEyeY[j], 2 * unit, level, on ? 10 : 7, stroke);
+            pose(frame, node, e, x, kEyeY[j], 2 * unit, level, on ? 10 : 7, opxy::draw::Paint::stroke);
             // A lit pupil throbs with its voice's own turn of the breath, in four steps.
             const i32 size = (1434 + (1638 * (g > 32767 ? 32767 : g) >> 15)) / 3;
-            const i32 throb = on && !input.reduced_motion
+            const i32 throb = on && !input.reducedMotion()
                                   ? kThrob * (((sine15(kSine15, state.breath + (2 * j + side) * 0x20000000u) + 32768) >> 14) - 2) >> 16
                                   : 0;
             pose(frame, node + 1, e, x, kEyeY[j], size + (size * throb >> 15), level,
-                 on ? grey(1280 + (2560 * g >> 15)) : 4, fill_and_stroke);
+                 on ? grey(1280 + (2560 * g >> 15)) : 4, opxy::draw::Paint::fill_and_stroke);
         }
     }
 
@@ -502,21 +502,21 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             // at foot - R foot, turned by R.
             const Turn r = rotated(b ? flick : -flick);
             const i32 fx = b ? 1843 : -1843, fy = -28 * unit;
-            pose(frame, kBodyFirst + b, p, fx - ((fx * r.cos - fy * r.sin) >> 10), fy - ((fx * r.sin + fy * r.cos) >> 10), unit, r, 0, keep);
+            pose(frame, kBodyFirst + b, p, fx - ((fx * r.cos - fy * r.sin) >> 10), fy - ((fx * r.sin + fy * r.cos) >> 10), unit, r, 0, opxy::draw::Paint::keep);
         }
-        for (u32 b = 2; b < kBodyCount; ++b) pose(frame, kBodyFirst + b, b < kCellFirst ? p : q, 0, 0, unit, level, 0, keep);
+        for (u32 b = 2; b < kBodyCount; ++b) pose(frame, kBodyFirst + b, b < kCellFirst ? p : q, 0, 0, unit, level, 0, opxy::draw::Paint::keep);
     }
-    shade(frame, kBodyFirst + 3, grey(512 + (2816 * shine >> 15)), fill_and_stroke);
-    shade(frame, kBodyFirst + 6, grey(1536 + (2304 * shine >> 15)), fill_and_stroke);
-    if (shine > 983) shade(frame, kBodyFirst + 8, grey(1024 + (2816 * shine >> 15)), fill_and_stroke);
+    shade(frame, kBodyFirst + 3, grey(512 + (2816 * shine >> 15)), opxy::draw::Paint::fill_and_stroke);
+    shade(frame, kBodyFirst + 6, grey(1536 + (2304 * shine >> 15)), opxy::draw::Paint::fill_and_stroke);
+    if (shine > 983) shade(frame, kBodyFirst + 8, grey(1024 + (2816 * shine >> 15)), opxy::draw::Paint::fill_and_stroke);
     else hide(frame, kBodyFirst + 8);
-    shade(frame, kBodyFirst + 10, grey(768 + (512 * drawn >> 15)), fill_and_stroke);
-    shade(frame, kBodyFirst + 11, grey(1280 + (2560 * power(drawn, 26214) >> 15)), fill_and_stroke);
+    shade(frame, kBodyFirst + 10, grey(768 + (512 * drawn >> 15)), opxy::draw::Paint::fill_and_stroke);
+    shade(frame, kBodyFirst + 11, grey(1280 + (2560 * power(drawn, 26214) >> 15)), opxy::draw::Paint::fill_and_stroke);
 
     // Scales knocked loose: a strike sheds up to two, faster the harder it
     // pings, from the wings' edges; they tumble outward and settle as they
     // fade, drawn at whole pixels and in turns of 30 degrees.
-    if (!input.reduced_motion && !fresh)
+    if (!input.reducedMotion() && !fresh)
         for (u32 s = 0; s < strikes; ++s) {
             const u32 count = static_cast<u32>((strike * 2 + 16384) >> 15);
             for (u32 n = 0; n < count; ++n) {
@@ -544,7 +544,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const i32 drag = static_cast<i32>(decay(log2_dt - log2_q16(29491) + (16 << 16)));  // e^(-dt / 0.45 s), Q16
     for (u32 s = 0; s < kScaleCount; ++s) {
         Scale& scale = state.scales[s];
-        if (input.reduced_motion || scale.age >= scale.life) {
+        if (input.reducedMotion() || scale.age >= scale.life) {
             scale.life = 0;
             hide(frame, kScaleFirst + s);
             continue;
@@ -564,7 +564,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 fade = 32767 - static_cast<i32>((scale.age << 7) / (scale.life >> 8));  // Q15
         i32 turn = scale.turn % 3600;
         if (turn < 0) turn += 3600;
-        place(frame, kScaleFirst + s, scale.x >> 10 << 10, scale.y >> 10 << 10, unit, grey(768 + (2560 * fade >> 15)), fill_and_stroke);
+        place(frame, kScaleFirst + s, scale.x >> 10 << 10, scale.y >> 10 << 10, unit, grey(768 + (2560 * fade >> 15)), opxy::draw::Paint::fill_and_stroke);
         opxy::draw::turn(frame, kScaleFirst + s, rotated((turn + 150) / 300 * 300));
     }
 }

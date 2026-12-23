@@ -1,7 +1,7 @@
 #pragma once
 // A full cycle of sine, 2048 steps, Q15: round(32767 * sin(2 pi i / 2048)).
 // Audio only; the display does not need it.
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace bloom {
 using opxy::i16;

@@ -7,7 +7,7 @@
 //   vowel_f1/f2[v]  = round(65536 * log2(F * 2^32 / 44100)) the first two formants
 //                     of oo, oh, ah, eh, ee (300/870, 480/860, 730/1090,
 //                     530/1840, 270/2290 Hz) as log2 phase increments, Q16
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace bloom {
 using opxy::i32;

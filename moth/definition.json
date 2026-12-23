@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "moth",
   "name": "Moth",
   "parameters": [
@@ -12,7 +12,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 0,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "fm",
@@ -23,7 +25,9 @@
         "maximum": 4,
         "exponent": 2
       },
-      "display": "percent"
+      "slot": 1,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "ratio",
@@ -32,25 +36,75 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "0.50",
-          "1.00",
-          "1.01",
-          "1.41",
-          "1.50",
-          "2.00",
-          "2.02",
-          "2.50",
-          "2.76",
-          "3.00",
-          "3.50",
-          "4.00",
-          "4.70",
-          "5.00",
-          "6.00",
-          "7.00"
+          {
+            "id": "choice0",
+            "label": "0.50"
+          },
+          {
+            "id": "choice1",
+            "label": "1.00"
+          },
+          {
+            "id": "choice2",
+            "label": "1.01"
+          },
+          {
+            "id": "choice3",
+            "label": "1.41"
+          },
+          {
+            "id": "choice4",
+            "label": "1.50"
+          },
+          {
+            "id": "choice5",
+            "label": "2.00"
+          },
+          {
+            "id": "choice6",
+            "label": "2.02"
+          },
+          {
+            "id": "choice7",
+            "label": "2.50"
+          },
+          {
+            "id": "choice8",
+            "label": "2.76"
+          },
+          {
+            "id": "choice9",
+            "label": "3.00"
+          },
+          {
+            "id": "choice10",
+            "label": "3.50"
+          },
+          {
+            "id": "choice11",
+            "label": "4.00"
+          },
+          {
+            "id": "choice12",
+            "label": "4.70"
+          },
+          {
+            "id": "choice13",
+            "label": "5.00"
+          },
+          {
+            "id": "choice14",
+            "label": "6.00"
+          },
+          {
+            "id": "choice15",
+            "label": "7.00"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 2,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "strike",
@@ -61,7 +115,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "glow",
@@ -73,7 +129,9 @@
         "minimum": 40,
         "maximum": 6000
       },
-      "display": "duration"
+      "slot": 4,
+      "unit": "ms",
+      "caption": "valueWithUnit"
     },
     {
       "id": "bias",
@@ -85,7 +143,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 5,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "mode",
@@ -97,7 +157,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "drift",
@@ -114,7 +176,9 @@
           25
         ]
       },
-      "display": "percent"
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
     }
   ],
   "presets": {
@@ -225,5 +289,67 @@
       "palette": 16
     }
   },
-  "press": "page"
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "fold",
+        false,
+        []
+      ],
+      [
+        "fm",
+        false,
+        []
+      ],
+      [
+        "ratio",
+        false,
+        [
+          "choice0",
+          "choice1",
+          "choice2",
+          "choice3",
+          "choice4",
+          "choice5",
+          "choice6",
+          "choice7",
+          "choice8",
+          "choice9",
+          "choice10",
+          "choice11",
+          "choice12",
+          "choice13",
+          "choice14",
+          "choice15"
+        ]
+      ],
+      [
+        "strike",
+        false,
+        []
+      ],
+      [
+        "glow",
+        false,
+        []
+      ],
+      [
+        "bias",
+        false,
+        []
+      ],
+      [
+        "mode",
+        false,
+        []
+      ],
+      [
+        "drift",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
 }

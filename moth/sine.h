@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/types.hpp>
+#include <opxy/core/Types.hpp>
 
 namespace moth {
 // One cycle of a sine, 1024 steps, and the first entry again at the end, so

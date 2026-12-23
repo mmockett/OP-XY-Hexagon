@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "hollow",
   "name": "Hollow",
   "parameters": [
@@ -12,7 +12,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 0,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "body",
@@ -23,7 +25,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 1,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "bright",
@@ -34,7 +38,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 2,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "ring",
@@ -45,7 +51,9 @@
         "minimum": 40,
         "maximum": 40000
       },
-      "display": "duration"
+      "slot": 3,
+      "unit": "ms",
+      "caption": "valueWithUnit"
     },
     {
       "id": "air",
@@ -57,7 +65,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "vowel",
@@ -69,7 +79,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 5,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "spread",
@@ -86,7 +98,9 @@
           30
         ]
       },
-      "display": "percent"
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "sympathy",
@@ -98,7 +112,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
     }
   ],
   "presets": {
@@ -189,5 +205,50 @@
       "palette": 16
     }
   },
-  "press": "page"
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "breath",
+        false,
+        []
+      ],
+      [
+        "body",
+        false,
+        []
+      ],
+      [
+        "bright",
+        false,
+        []
+      ],
+      [
+        "ring",
+        false,
+        []
+      ],
+      [
+        "air",
+        false,
+        []
+      ],
+      [
+        "vowel",
+        false,
+        []
+      ],
+      [
+        "spread",
+        false,
+        []
+      ],
+      [
+        "sympathy",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
 }

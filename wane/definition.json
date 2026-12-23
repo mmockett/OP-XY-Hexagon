@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "wane",
   "name": "Wane",
   "parameters": [
@@ -12,7 +12,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 0,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "detune",
@@ -20,9 +22,17 @@
       "default": 0.4,
       "mapping": {
         "kind": "anchors",
-        "values": [0, 3.5, 11, 30, 70]
+        "values": [
+          0,
+          3.5,
+          11,
+          30,
+          70
+        ]
       },
-      "display": "percent"
+      "slot": 1,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "drift",
@@ -30,9 +40,17 @@
       "default": 0,
       "mapping": {
         "kind": "anchors",
-        "values": [0, 5, 12, 22, 35]
+        "values": [
+          0,
+          5,
+          12,
+          22,
+          35
+        ]
       },
-      "display": "percent"
+      "slot": 2,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "warmth",
@@ -43,7 +61,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "wow",
@@ -52,9 +72,17 @@
       "default": 0,
       "mapping": {
         "kind": "anchors",
-        "values": [0, 16, 42, 78, 120]
+        "values": [
+          0,
+          16,
+          42,
+          78,
+          120
+        ]
       },
-      "display": "percent"
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "flutter",
@@ -63,9 +91,17 @@
       "default": 0,
       "mapping": {
         "kind": "anchors",
-        "values": [0, 8, 20, 34, 50]
+        "values": [
+          0,
+          8,
+          20,
+          34,
+          50
+        ]
       },
-      "display": "percent"
+      "slot": 5,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "sag",
@@ -74,9 +110,17 @@
       "default": 0,
       "mapping": {
         "kind": "anchors",
-        "values": [0, 30, 70, 120, 180]
+        "values": [
+          0,
+          30,
+          70,
+          120,
+          180
+        ]
       },
-      "display": "percent"
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "age",
@@ -88,7 +132,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
     }
   ],
   "presets": {
@@ -149,5 +195,50 @@
       "palette": 16
     }
   },
-  "press": "page"
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "shape",
+        false,
+        []
+      ],
+      [
+        "detune",
+        false,
+        []
+      ],
+      [
+        "drift",
+        false,
+        []
+      ],
+      [
+        "warmth",
+        false,
+        []
+      ],
+      [
+        "wow",
+        false,
+        []
+      ],
+      [
+        "flutter",
+        false,
+        []
+      ],
+      [
+        "sag",
+        false,
+        []
+      ],
+      [
+        "age",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
 }

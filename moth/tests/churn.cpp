@@ -77,8 +77,8 @@ Result play(const double* c, u32 notes, int hold, bool retrigger, const char* na
     prepare(input, c);
     std::memset(&frame, 0, sizeof frame);
     moth::display_reset(state);
-    moth::display(state, input, frame);
-    for (int t = 0; t < 12; ++t) moth::display(state, input, frame);
+    moth::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
+    for (int t = 0; t < 12; ++t) moth::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     Result r = {0, 0, 0, 0};
     double sum = 0;
     input.note_serial += notes;
@@ -87,7 +87,7 @@ Result play(const double* c, u32 notes, int hold, bool retrigger, const char* na
         if (t == hold) { input.note_off_serial += input.held_notes; input.held_notes = 0; }
         if (retrigger && t < hold && t && t % 15 == 0) { ++input.note_serial; ++input.note_off_serial; }
         last = frame;
-        moth::display(state, input, frame);
+        moth::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         if (!valid(frame)) { std::printf("FAIL %s, frame %d: not valid\n", name, t); ++failures; return r; }
         int changed = 0;
         for (u32 i = 0; i < moth::Frame::node_count; ++i) {
@@ -106,13 +106,13 @@ Result play(const double* c, u32 notes, int hold, bool retrigger, const char* na
     }
     for (int t = 0; t < 16; ++t) {
         for (u32 k = 0; k < moth::Frame::text_count; ++k) ((k & 7) < 4 ? titles : values).insert(frame.texts[k].chars);
-        moth::display(state, input, frame);
+        moth::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     }
     // Long after the release, nothing moves.
-    for (int t = 0; t < 600; ++t) moth::display(state, input, frame);
+    for (int t = 0; t < 600; ++t) moth::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
     last = frame;
     for (int t = 0; t < 60; ++t) {
-        moth::display(state, input, frame);
+        moth::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         for (u32 i = 0; i < moth::Frame::node_count; ++i) if (!same(frame.nodes[i], last.nodes[i])) ++r.rest;
         last = frame;
     }
@@ -181,13 +181,13 @@ int main() {
         input.slots[moth::kFm] = q31(0.3);
         std::memset(&frame, 0, sizeof frame);
         moth::display_reset(state);
-        moth::display(state, input, frame);
+        moth::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
         input.note_serial = 1;
         input.held_notes = 1;
         int moved = 0;
         for (int v = 0; v < 128; v += 8) {
             input.slots[k] = q31(v / 127.0);
-            for (int t = 0; t < 40; ++t) moth::display(state, input, frame);
+            for (int t = 0; t < 40; ++t) moth::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (v) {
                 bool any = false;
                 for (u32 i = 12; i < moth::Frame::node_count; ++i) any = any || !same(frame.nodes[i], last.nodes[i]);

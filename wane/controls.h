@@ -2,12 +2,11 @@
 // Wane's controls: their slots and how each turns into the units the audio
 // plays and the header shows. Shared by engine.cpp and display.cpp.
 #include "tape.h"
+#include <opxy_generated/wane/parameters.hpp>
 
 namespace wane { namespace controls {
 using opxy::i32;
 using opxy::u32;
-
-enum { SHAPE, DETUNE, DRIFT, WARMTH, WOW, FLUTTER, SAG, AGE };
 
 // Curves in Q16 octaves (tape::along, definition.json's anchors): the
 // oscillators up to 70 cents apart (8 cents at the default 40%), each voice

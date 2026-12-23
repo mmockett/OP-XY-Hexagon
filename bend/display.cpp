@@ -349,10 +349,10 @@ inline void display_reset(DisplayState& state) {
     state.initialized = 0;   // the next frame takes a baseline and draws everything afresh
 }
 
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     using namespace opxy::draw;
     using namespace screen;
-    const i32* slot = input.slots;
+    const i32* slot = input.slots().data();
 
     // The header, in the units the board writes.
     const char* const titles[8] = {"wave", "bend", "detune", "ring", "interval", "warp", "noise", "lofi"};
@@ -373,10 +373,10 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // its contour starting with its note; a note played again restarts the
     // newest. A reset or a new track only takes a baseline.
     const NoteEvents events = state.notes.update(input);
-    const u32 held = input.held_notes <= 128 ? (input.held_notes > 8 ? 8 : input.held_notes) : 0;
-    const bool reduced = input.reduced_motion != 0;
-    const bool fresh = !state.initialized || state.track != input.track;
-    const i32 dt = fresh ? 0 : clamp(input.elapsed, 0, 102);
+    const u32 held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128 ? (input.heldNotes().valueOr(opxy::draw::notes_unavailable) > 8 ? 8 : input.heldNotes().valueOr(opxy::draw::notes_unavailable)) : 0;
+    const bool reduced = input.reducedMotion() != 0;
+    const bool fresh = !state.initialized || state.track != input.track().firmwareIndex();
+    const i32 dt = fresh ? 0 : clamp(input.elapsed(), 0, 102);
     state.rest += static_cast<u32>(dt) * 11025u;   // 689.0625 audio blocks a second
     state.blocks += state.rest >> 14;
     state.rest &= 16383u;
@@ -386,14 +386,14 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         for (u32 k = 0; k < 8; ++k) state.start[k] = now - long_ago;
         state.newest = held ? held - 1 : 0;
     } else {
-        const bool started = input.note_serial != state.serial || events.hold_started;
+        const bool started = input.noteSerial() != state.serial || events.hold_started;
         for (u32 k = state.held; k < held; ++k) { state.start[k] = now; struck |= 1u << k; }
         if (started && held && held <= state.held) { state.start[held - 1] = now; struck |= 1u << (held - 1); }
         if (held) state.newest = held - 1;
     }
     state.held = held;
-    state.serial = input.note_serial;
-    state.track = input.track;
+    state.serial = input.noteSerial();
+    state.track = input.track().firmwareIndex();
 
     // Turns and notes ease out within 0.15 s; reduced motion and resets snap.
     const bool snap = fresh || reduced;
@@ -405,9 +405,9 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     // With the track's amp envelope known each dial's light follows its note's
     // envelope instead (amp.h): it comes up over the attack, holds at the
     // sustain's level and goes out over the release, as the note sounds.
-    const bool known = envelope_known(input.amp);
+    const bool known = envelope_known(input.ampEnvelope().valueOr({-1, -1, -1, -1}));
     for (u32 k = 0; k < 8; ++k) {
-        const i32 target = known ? amp::follow(state.amps[k], input.amp, k < held, (struck >> k) & 1u, dt, snap)
+        const i32 target = known ? amp::follow(state.amps[k], input.ampEnvelope().valueOr({-1, -1, -1, -1}), k < held, (struck >> k) & 1u, dt, snap)
                                  : k < held ? 32768 : 0;
         state.lit[k] = snap ? target : eased(state.lit[k], target, left(dt, k < held ? tau_30 : tau_35), 328);
     }
@@ -431,7 +431,7 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         if (!snap && (state.turn + k) % dial_turns) continue;
         const bool on = k < held || state.lit[k] > 1638;
         place(frame, node::needle + k, dial_x + static_cast<i32>(k) * dial_step, dial_y, unit,
-              on ? shade::needle_lit : shade::needle_dim, fill_and_stroke);
+              on ? shade::needle_lit : shade::needle_dim, opxy::draw::Paint::fill_and_stroke);
         turn(frame, node::needle + k, rotation((-135 + ((270 * bent[k] + 16384) >> 15)) * 10));
     }
     const i32 d = bent[state.newest];
@@ -464,8 +464,8 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             state.map_key = drawn;
         }
         const u32 grey = static_cast<u32>((state.fade * 6 + 16384) >> 15);
-        place(frame, node::map, figure_x, figure_y, unit, shade::map_dim + grey, stroke);
-        if (state.fade < 32768) place(frame, node::fading, figure_x, figure_y, unit, shade::map_dim + 6 - grey, stroke);
+        place(frame, node::map, figure_x, figure_y, unit, shade::map_dim + grey, opxy::draw::Paint::stroke);
+        if (state.fade < 32768) place(frame, node::fading, figure_x, figure_y, unit, shade::map_dim + 6 - grey, opxy::draw::Paint::stroke);
         else hide(frame, node::fading);
     }
 
@@ -520,15 +520,15 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const u32 n = first ? node::dot + k : node::twin + k, ink = first ? shade::dot : ink2;
             if (!snap && frame.nodes[n].y == y && frame.nodes[n].shade == ink) continue;   // nothing else of a dot changes
             if (!snap && spent == budget) { state.cursor = at; break; }   // the next frame starts here
-            place(frame, n, 0, y, unit, ink, fill_and_stroke);
+            place(frame, n, 0, y, unit, ink, opxy::draw::Paint::fill_and_stroke);
             ++spent;
         }
     }
 
     // Below: the eight waves, the chosen one lit on its key.
     for (u32 k = 0; k < 8; ++k)
-        place(frame, node::icon + k, 0, 0, unit, k == wave ? shade::icon_lit : shade::icon_dim, fill_and_stroke);
-    place(frame, node::key, key_x + ((state.key * key_step) >> 12), key_y, unit, 0, keep);
+        place(frame, node::icon + k, 0, 0, unit, k == wave ? shade::icon_lit : shade::icon_dim, opxy::draw::Paint::fill_and_stroke);
+    place(frame, node::key, key_x + ((state.key * key_step) >> 12), key_y, unit, 0, opxy::draw::Paint::keep);
     ++state.turn;
     state.initialized = 1;
 }

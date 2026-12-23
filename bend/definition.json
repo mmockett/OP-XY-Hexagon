@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "bend",
   "name": "Bend",
   "parameters": [
@@ -10,17 +10,43 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "saw",
-          "sq",
-          "pulse",
-          "dsine",
-          "sawpl",
-          "res1",
-          "res2",
-          "res3"
+          {
+            "id": "saw",
+            "label": "saw"
+          },
+          {
+            "id": "sq",
+            "label": "sq"
+          },
+          {
+            "id": "pulse",
+            "label": "pulse"
+          },
+          {
+            "id": "dsine",
+            "label": "dsine"
+          },
+          {
+            "id": "sawpl",
+            "label": "sawpl"
+          },
+          {
+            "id": "res1",
+            "label": "res1"
+          },
+          {
+            "id": "res2",
+            "label": "res2"
+          },
+          {
+            "id": "res3",
+            "label": "res3"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 0,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "bend",
@@ -31,7 +57,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 1,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "detune",
@@ -42,7 +70,9 @@
         "maximum": 40,
         "exponent": 2
       },
-      "display": "percent"
+      "slot": 2,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "ring",
@@ -53,7 +83,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "interval",
@@ -63,17 +95,43 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "-oct",
-          "uni",
-          "4th",
-          "5th",
-          "m7",
-          "oct",
-          "12th",
-          "2oct"
+          {
+            "id": "oct",
+            "label": "-oct"
+          },
+          {
+            "id": "uni",
+            "label": "uni"
+          },
+          {
+            "id": "choice2",
+            "label": "4th"
+          },
+          {
+            "id": "choice3",
+            "label": "5th"
+          },
+          {
+            "id": "m7",
+            "label": "m7"
+          },
+          {
+            "id": "choice5",
+            "label": "oct"
+          },
+          {
+            "id": "choice6",
+            "label": "12th"
+          },
+          {
+            "id": "choice7",
+            "label": "2oct"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 4,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "warp",
@@ -85,7 +143,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 5,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "noise",
@@ -97,7 +157,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "lofi",
@@ -109,7 +171,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
     }
   ],
   "presets": {
@@ -210,5 +274,68 @@
       "palette": 16
     }
   },
-  "press": "page"
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "wave",
+        false,
+        [
+          "saw",
+          "sq",
+          "pulse",
+          "dsine",
+          "sawpl",
+          "res1",
+          "res2",
+          "res3"
+        ]
+      ],
+      [
+        "bend",
+        false,
+        []
+      ],
+      [
+        "detune",
+        false,
+        []
+      ],
+      [
+        "ring",
+        false,
+        []
+      ],
+      [
+        "interval",
+        false,
+        [
+          "oct",
+          "uni",
+          "choice2",
+          "choice3",
+          "m7",
+          "choice5",
+          "choice6",
+          "choice7"
+        ]
+      ],
+      [
+        "warp",
+        false,
+        []
+      ],
+      [
+        "noise",
+        false,
+        []
+      ],
+      [
+        "lofi",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
 }

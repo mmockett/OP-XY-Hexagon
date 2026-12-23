@@ -1,7 +1,7 @@
 #include "core.h"
 #include "controls.h"
-#include <opxy/q15.hpp>
-#include <opxy/q31.hpp>
+#include <opxy/math/Q15.hpp>
+#include <opxy/math/Q31.hpp>
 
 // Wane: an analogue-style polysynth heard through a worn, shared tape.
 //
@@ -276,14 +276,14 @@ __attribute__((noinline)) void head_out(i32* output, const i32* mix, const i32* 
 
 // The tape's next block: its pitch, with the start sag, and how well the
 // worn head touches it (a new random target every 0.19 s, eased).
-inline void advance(Shared& shared, opxy::Parameters p) {
+inline void advance(Shared& shared, params::Values controls) {
     ++shared.clock;
-    const tape::Depths d = tape::depths(p[WOW], p[FLUTTER], p[SAG]);
+    const tape::Depths d = tape::depths(controls.wow().toQ31(), controls.flutter().toQ31(), controls.sag().toQ31());
     i32 bend = tape::bend(shared.clock, d);
     if (shared.sagging && d.sag) bend += tape::sag_bend(shared.clock - shared.sag_start, shared.sag_from, d);
     shared.bend = bend;
     shared.sag_rate = d.sag_rate;
-    shared.contact = q15(p[AGE]) ? (tape::smooth_noise(tape::seed ^ 0x6u, shared.clock, 7) + 32768) >> 1 : 0;
+    shared.contact = q15(controls.age().toQ31()) ? (tape::smooth_noise(tape::seed ^ 0x6u, shared.clock, 7) + 32768) >> 1 : 0;
 }
 
 // log2 of a phase increment, Q16 octaves, straight between octaves (within
@@ -344,9 +344,10 @@ inline void destroy(Voice&, Shared&, u32) {}
 inline void render(Voice& voice, Shared& shared, u32, opxy::Output output,
                    opxy::Parameters p, opxy::Pitch pitch) {
     using namespace engine;
+    const params::Values controls{p};
     // The census: the first voice to render twice in a cycle moves the tape on.
     if (voice.cycle == shared.cycle) {
-        advance(shared, p);
+        advance(shared, controls);
         ++shared.cycle;
     }
     voice.cycle = shared.cycle;
@@ -354,8 +355,8 @@ inline void render(Voice& voice, Shared& shared, u32, opxy::Output output,
 
     // Pitch: the tape, this note's slop and the voice's own wander, then the
     // oscillators detuned either side, oscillator 2 wandering a little apart.
-    const i32 drift = tape::along(p[DRIFT], drift_curve);
-    const i32 detune = tape::along(p[DETUNE], detune_curve) >> 1;
+    const i32 drift = tape::along(controls.drift().toQ31(), drift_curve);
+    const i32 detune = tape::along(controls.detune().toQ31(), detune_curve) >> 1;
     const i32 wander = (tape::smooth_noise(voice.seed ^ 0x11u, voice.clock, 10) * drift) >> 15;
     const i32 apart = (tape::smooth_noise(voice.seed ^ 0x12u, voice.clock, 9) * (drift >> 1)) >> 15;
     const i32 common = shared.bend + ((voice.slop * ((drift * 3) >> 2)) >> 15) + wander;
@@ -371,18 +372,18 @@ inline void render(Voice& voice, Shared& shared, u32, opxy::Output output,
     const i32 sub_slope = (static_cast<i32>(target[0] >> 1) - static_cast<i32>(sub_increment)) / 64;
 
     i32 mix[opxy::block_frames];
-    const Shape shape = shape_of(p[SHAPE]);
+    const Shape shape = shape_of(controls.shape().toQ31());
     oscillate<true>(mix, voice.phase[0], voice.increment[0], target[0], shape);
     oscillate<false>(mix, voice.phase[1], voice.increment[1], target[1], shape);
 
     // Warmth: a darker low-pass (17.8 kHz down to 370 Hz at 220 Hz, following
     // the keyboard by up to half as it closes), more sub, a breath of noise,
     // and with age a harder drive into the saturation.
-    const i32 warmth = q15(p[WARMTH]), age = q15(p[AGE]);
+    const i32 warmth = q15(controls.warmth().toQ31()), age = q15(controls.age().toQ31());
     const i32 warmth_2 = (warmth * warmth) >> 15;
     const i32 sub = (warmth * 24576) >> 15;                         // up to 0.75
     const i32 breath = (warmth_2 * 2621) >> 15;                     // up to 0.08
-    const i32 darker = tape::along(p[WARMTH], warmth_curve);
+    const i32 darker = tape::along(controls.warmth().toQ31(), warmth_curve);
     const i32 follow = (((log2_q16(pitch[0]) - log2_q16(reference)) >> 4) * (warmth >> 1)) >> 11;
     const i32 low = pole(642253 - darker + follow) >> 16;           // Q15: 9.8 octaves above 20 Hz, less darker
     const i32 heat = clamp(((warmth * 19661) >> 15) + ((age * 26214) >> 15), 0, 32767);   // 0.6 w + 0.8 a
@@ -392,7 +393,7 @@ inline void render(Voice& voice, Shared& shared, u32, opxy::Output output,
     // Age: the head's loss (two poles, open down to 1.3 kHz), its worn
     // contact dulling it further now and then (up to an octave at full), and hiss.
     const i32 lift = (((age * age) >> 15) * 65536) >> 15;           // Q16 octaves, up to 1
-    const i32 head = pole(tape::along(p[AGE], head_curve) - (((shared.contact >> 1) * lift) >> 14)) >> 16;   // Q15
+    const i32 head = pole(tape::along(controls.age().toQ31(), head_curve) - (((shared.contact >> 1) * lift) >> 14)) >> 16;   // Q15
     const i32 hiss = ((((age * age) >> 15) + age) * 450) >> 15;     // up to 0.021 of full scale, after x 3
     const i32 level = makeup;                                       // Q15
     const i32 level_step = (level - voice.level) / 64;
