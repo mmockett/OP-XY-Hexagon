@@ -1,0 +1,1 @@
+Instrument > Shift + M1. Play a slow chord. Blend Shape and Detune, then add Drift. Raise Wow for slow pitch movement or Flutter for faster wobble. Try Sag and Age for a worn tape sound.
